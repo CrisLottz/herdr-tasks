@@ -13,7 +13,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLUGIN_ID = "herdr-tasks"
 PANEL_TITLE = "herdr-tasks"
-DASHBOARD_TITLE = "herdr-dashboard"  # if its sidebar is open, we stack under it
+DASHBOARD_TITLE = "herdr-dashboard"  # with its sidebar selected, the panel stacks under it
 PANEL_COLS = 42
 
 
@@ -93,34 +93,46 @@ def restore(wait=15.0):
             time.sleep(1)
 
 
-def toggle_panel():
-    """Open the panel, or close it if this tab has one.
+def _selected_pane(all_panes):
+    """The pane you have selected. A key binding runs the action outside any pane,
+    so Herdr's `focused` flag is the reliable answer; when we are run from a pane
+    by hand and nothing is focused, that pane."""
+    focused = [p for p in all_panes if p.get("focused")]
+    if focused:
+        return focused[0]
+    current = _current_pane()
+    return next(p for p in all_panes if p["pane_id"] == current)
 
-    Herdr splits relative to a pane, right or down. If the herdr-dashboard sidebar
-    is open in this tab we split it down, so both share the right column;
-    otherwise we take a column on the right edge, like the dashboard does."""
-    target = _current_pane()
+
+def placement(rect, is_dashboard=False):
+    """How to split the selected pane: ("right", ratio) gives the panel a
+    PANEL_COLS-wide column beside a wide pane; ("down", 0.5) stacks it under a
+    narrow one (or under the herdr-dashboard sidebar). The ratio is the share the
+    selected pane keeps."""
+    cols = rect["width"]
+    if is_dashboard or cols < 2 * PANEL_COLS:
+        return "down", 0.5
+    return "right", round(max(0.3, (cols - PANEL_COLS) / cols), 4)
+
+
+def toggle_panel():
+    """Open the panel next to the selected pane, or close it if this tab has one.
+
+    Herdr splits relative to a pane, right or down, like its own split keys; we do
+    the same with the pane you selected (see placement())."""
     all_panes = panes()
-    tab = next(p["tab_id"] for p in all_panes if p["pane_id"] == target)
+    target = _selected_pane(all_panes)
+    tab = target["tab_id"]
     mine = [p for p in all_panes if p["tab_id"] == tab and is_ours(p)]
     if mine:
         for p in mine:
             call("pane", "close", p["pane_id"])
         return
-    dash = [p for p in all_panes if p["tab_id"] == tab and is_ours(p, DASHBOARD_TITLE)]
-    if dash:
-        new = call("pane", "split", "--pane", dash[0]["pane_id"], "--direction", "down",
-                   "--ratio", "0.5", "--no-focus")["pane"]["pane_id"]
-    else:
-        layout = call("pane", "layout", "--pane", target)["layout"]
-        area = layout["area"]
-        right_edge = [p for p in layout["panes"] if p["rect"]["x"] + p["rect"]["width"] >= area["x"] + area["width"]]
-        full = [p for p in right_edge if p["rect"]["height"] >= area["height"]]
-        host = (full or sorted(right_edge, key=lambda p: p["rect"]["y"]))[0]
-        cols = host["rect"]["width"]
-        ratio = max(0.3, (cols - PANEL_COLS) / cols)
-        new = call("pane", "split", "--pane", host["pane_id"], "--direction", "right",
-                   "--ratio", f"{ratio:.4f}", "--no-focus")["pane"]["pane_id"]
+    layout = call("pane", "layout", "--pane", target["pane_id"])["layout"]
+    rect = next(p["rect"] for p in layout["panes"] if p["pane_id"] == target["pane_id"])
+    direction, ratio = placement(rect, is_ours(target, DASHBOARD_TITLE))
+    new = call("pane", "split", "--pane", target["pane_id"], "--direction", direction,
+               "--ratio", f"{ratio:.4f}", "--no-focus")["pane"]["pane_id"]
     call("pane", "rename", new, PANEL_TITLE)
     _launch(new, "panel")
 

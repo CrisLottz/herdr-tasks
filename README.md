@@ -48,7 +48,7 @@ command = "herdr-tasks.toggle-panel"
 description = "task panel"
 ```
 
-`prefix+t` opens the panel on the right edge of the tab. If the [herdr-dashboard](https://github.com/CrisLottz/herdr-dashboard) sidebar is open, the panel stacks under it. Press the key again to close it. The panel comes back by itself after Herdr restarts. The `herdr-tasks.open-popup` action shows the same board as a floating popup.
+`prefix+t` opens the panel next to the pane you have selected, the way Herdr's own split keys work. Beside a wide pane (84 columns or more) it takes a 42-column column on its right. Under a narrow pane, or under the [herdr-dashboard](https://github.com/CrisLottz/herdr-dashboard) sidebar, it stacks below and takes half the height. Press the key again to close it. The panel comes back by itself after Herdr restarts. The `herdr-tasks.open-popup` action shows the same board as a floating popup.
 
 ## Keys and mouse
 
@@ -130,7 +130,7 @@ The priority list is an ordinary note in the vault. The panel only touches the l
 | `htasks/panel.py` | state, keyboard, mouse hit-testing, drag and drop, prompts, drawing |
 | `htasks/term.py` | raw keyboard and SGR mouse input on Windows (console input records) and POSIX (cbreak) |
 | `htasks/app.py`, `ui.py` | the draw loop and width-aware ANSI helpers (emoji take two cells) |
-| `htasks/herdr.py` | Herdr CLI: toggle the pane, relaunch it after a restart, open the popup |
+| `htasks/herdr.py` | Herdr CLI: open or close the panel next to the selected pane, relaunch it after a restart, open the popup |
 | `bootstrap.py` | creates the private `.venv` and runs `python -m htasks` in it, the same command on every OS |
 
 Tests: `python -m unittest discover -s tests -t .`. They use a made-up vault in `tests/sample_vault` and a throwaway local git remote, and CI runs them on Ubuntu and Windows.
@@ -146,7 +146,7 @@ MIT
 Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas abiertas (`- [ ]`) de un vault de Markdown u Obsidian en un panel que se queda en pantalla, con una **lista de prioridad que se reordena con el teclado o el mouse**. El orden se guarda como una nota del vault, así que git lo sincroniza entre tus computadoras. Después de cada cambio el panel pregunta antes de hacer commit y push.
 
 - **Instalar:** `herdr plugin install CrisLottz/herdr-tasks`. Luego `python bootstrap.py config "ruta/al/vault"` crea la configuración. Para la interfaz en español pon `lang = "es"`.
-- **Atajo:** agrega el bloque `[[keys.command]]` de arriba con `prefix+t`. Si la barra de herdr-dashboard está abierta, el panel aparece debajo de ella.
+- **Atajo:** agrega el bloque `[[keys.command]]` de arriba con `prefix+t`. El panel se abre junto al pane que tengas seleccionado: a su derecha si es ancho, debajo si es angosto o si es la barra de herdr-dashboard.
 - **Teclas:**
   - `p` fija o quita una tarea; `Shift+↑↓` (o `K`/`J`) la sube o baja en PRIORIDAD.
   - `/` busca en todas las tareas; `Enter` muestra los detalles; `o` abre la nota en Obsidian.
