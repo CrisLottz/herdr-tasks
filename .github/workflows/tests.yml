@@ -1,0 +1,43 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Git identity for the sync tests
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.com"
+          git config --global init.defaultBranch main
+      - name: Create the venv the way the plugin does
+        run: python bootstrap.py --install
+      - name: Unit tests (Linux)
+        if: runner.os != 'Windows'
+        run: .venv/bin/python -W error::ResourceWarning -m unittest discover -s tests -t . -v
+      - name: Unit tests (Windows)
+        if: runner.os == 'Windows'
+        env:
+          PYTHONIOENCODING: utf-8
+        run: .venv\Scripts\python.exe -W error::ResourceWarning -m unittest discover -s tests -t . -v
+      - name: Print the sample board
+        shell: bash
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          PY=.venv/bin/python; [ -f .venv/Scripts/python.exe ] && PY=.venv/Scripts/python.exe
+          ROOT=$(pwd -W 2>/dev/null || pwd)  # Git Bash on Windows: a D:/ path Python can open
+          printf "vault = '%s'\nnow_note = 'todo.md'\nskip_paths = ['templates']\n" "$ROOT/tests/sample_vault" > ci.toml
+          HERDR_TASKS_CONFIG=ci.toml PYTHONPATH=. $PY -m htasks list

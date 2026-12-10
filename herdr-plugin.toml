@@ -1,0 +1,37 @@
+id = "herdr-tasks"
+name = "herdr-tasks"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Pinned task board: open Markdown/Obsidian tasks with a priority list you reorder by keyboard or mouse, synced through git"
+platforms = ["linux", "macos", "windows"]
+
+# Every command goes through bootstrap.py, the same argv on every OS: it creates
+# the private .venv on first use and then runs `python -m htasks <command>` in it.
+[[build]]
+command = ["python", "bootstrap.py", "--install"]
+
+# Herdr restores the layout after a restart but not the processes inside panes:
+# relaunch the panel in the panes that kept our label.
+[[startup]]
+command = ["python", "bootstrap.py", "restore"]
+
+# The same panel as a floating popup (q/Esc closes it).
+[[panes]]
+id = "board"
+title = "herdr-tasks"
+placement = "popup"
+width = "60%"
+height = "80%"
+command = ["python", "bootstrap.py", "panel"]
+
+[[actions]]
+id = "toggle-panel"
+title = "Toggle task panel"
+contexts = ["workspace"]
+command = ["python", "bootstrap.py", "toggle"]
+
+[[actions]]
+id = "open-popup"
+title = "Open task board popup"
+contexts = ["workspace"]
+command = ["python", "bootstrap.py", "open-popup"]
