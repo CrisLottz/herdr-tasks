@@ -691,7 +691,7 @@ class Panel:
         overdue = (len(self.board.sections[B.OVERDUE]) + self.board.stale
                    if B.OVERDUE in self._sections_shown() else 0)
         if overdue:  # every overdue task, old ones included; in sight even when OVERDUE is last
-            bits.append(f"{RED}{BOLD}⚠{overdue}{RESET}")
+            bits.append(f"{RED}{BOLD}⚠ {overdue}{RESET}")  # ⚠ draws wider than its cell: the space keeps it off the digit
         if self.busy:
             bits.append(f"{CYAN}{SPINNER[self.tick % 4]}{RESET}")
         if self.dirty_file:
