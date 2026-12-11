@@ -160,6 +160,7 @@ class Panel:
                 continue
             if name == "check":
                 self.remote = result
+                self._refresh_dirty()  # a commit made outside the panel (a hook, Obsidian Git) clears ●
                 if (result.behind and result.head != self.asked_head
                         and (self.prompt is None or self.prompt[0] != "push")):
                     self.asked_head = result.head
