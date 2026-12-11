@@ -3,7 +3,7 @@
 TEXT = {
     "en": {
         "title": "TASKS",
-        "sections": ("PRIORITY", "OVERDUE", "TODAY", "TOMORROW", "NEXT {days} DAYS", "NOW"),
+        "sections": ("PRIORITY", "OVERDUE", "TODAY", "TOMORROW", "NEXT {days} DAYS", "NOW", "THIS MONTH"),
         "today": "today", "tomorrow": "tmrw", "gone": "✗ gone",
         "empty_priority": "pin tasks with p or drag them here",
         "nothing": "nothing here",
@@ -42,7 +42,7 @@ TEXT = {
     },
     "es": {
         "title": "TAREAS",
-        "sections": ("PRIORIDAD", "VENCIDAS", "HOY", "MAÑANA", "PRÓXIMOS {days} DÍAS", "AHORA"),
+        "sections": ("PRIORIDAD", "VENCIDAS", "HOY", "MAÑANA", "PRÓXIMOS {days} DÍAS", "AHORA", "ESTE MES"),
         "today": "hoy", "tomorrow": "mañana", "gone": "✗ ya no está",
         "empty_priority": "fija tareas con p o arrástralas aquí",
         "nothing": "nada aquí",

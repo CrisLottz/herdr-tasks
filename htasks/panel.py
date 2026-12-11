@@ -33,7 +33,7 @@ SCAN_EVERY = 2.0        # seconds between vault rescans (only changed files are 
 DOUBLE_CLICK = 0.45     # seconds
 UNFOCUSED_ROWS = {B.PRIORITY: 8}  # rows an unfocused section may take; others get 3
 DETAIL_LINES = 6
-DROP_TO = (B.PRIORITY, B.TODAY, B.TOMORROW)  # NEXT has no single day; nothing is moved into OVERDUE
+DROP_TO = (B.PRIORITY, B.TODAY, B.TOMORROW)  # NEXT and MONTH have no single day; nothing is moved into OVERDUE
 
 
 class Panel:
@@ -513,7 +513,7 @@ class Panel:
                 return True
             if d["target"] is None:
                 if hit and hit[0] in ("header", "item", "end") and hit[1] != d["from"]:
-                    self._say(self.t["no_drop"])  # dropped on NEXT, OVERDUE or NOW
+                    self._say(self.t["no_drop"])  # dropped on NEXT, MONTH, OVERDUE or NOW
                 return True
             dest, index = d["target"]
             if dest == B.PRIORITY and d["from"] == B.PRIORITY:
