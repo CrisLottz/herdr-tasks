@@ -91,7 +91,7 @@ class MoveTests(unittest.TestCase):
             self.assertIn(f"{YELLOW}", today.split("TODAY")[1])
             overdue = lines[row_of(p, ("header", B.OVERDUE))]
             self.assertIn(f"{RED}", overdue.split("OVERDUE")[1])
-            self.assertIn("⚠2", lines[0])  # every overdue task, the one older than 14 days included
+            self.assertIn("⚠ 2", lines[0])  # every overdue task, the one older than 14 days included
 
     def test_pin_with_priority_is_today_sets_today(self):
         with SampleVault() as sv:
@@ -184,7 +184,7 @@ class MoveTests(unittest.TestCase):
             p = self.panel(sv)
             self.assertEqual([it.task.label for it in p.board.stale_items], ["Renew passport"])
             lines = p.render(50, 40)
-            self.assertIn("⚠2", lines[0])  # 1 recent + 1 older than 14 days
+            self.assertIn("⚠ 2", lines[0])  # 1 recent + 1 older than 14 days
             row = row_of(p, ("stale",))
             overdue_rows = [r for r, h in p.hits.items() if h[:2] in (("header", B.OVERDUE), ("item", B.OVERDUE))]
             self.assertEqual(row, max(overdue_rows) + 1)  # right under OVERDUE

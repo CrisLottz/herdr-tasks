@@ -5,7 +5,7 @@
 A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` tasks of a Markdown / Obsidian vault in a pane that stays on screen, with a **priority list you reorder by keyboard or mouse** and tasks you **move between days by dragging them**. Everything is saved in the vault itself, so git syncs it to every machine. After each change the panel asks before it commits and pushes.
 
 ```
- TASKS                     ⚠2 ● 14:05
+ TASKS                    ⚠ 2 ● 14:05
 ▸ PRIORITY 3 ─────────────────────────
  1 Ship the pricing page          today
  2 Renew passport                 18/01
@@ -35,7 +35,7 @@ A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` ta
 - **Old overdue tasks don't flood the list.** Tasks overdue for more than 14 days (`stale_days`) are folded into one line under OVERDUE. Press `v`, or click that line, to list them inside OVERDUE; they work like any other task there (drag them to a day, `<` `>`, open them). The same line hides them again.
 - **Move tasks between days.** Drag a task onto TODAY or TOMORROW, or press `<` / `>`, and the panel rewrites the `📅` date on that task's line in its own note. Nothing else in the note changes. A task dragged out of PRIORITY is unpinned. NEXT and OVERDUE don't take drops: NEXT has no single day, and nothing should be moved into overdue.
 - **You choose the order of the sections** (`sections` in the config) and can leave some out.
-- **Header and titles:** each section title shows its count in its own colour (red for overdue). The top line shows `⚠N` while anything is overdue, old ones included, so OVERDUE can sit last without being forgotten. `●` means a change not pushed yet, `↑N` / `↓N` local / remote commits, `h` hidden texts.
+- **Header and titles:** each section title shows its count in its own colour (red for overdue). The top line shows `⚠ N` while anything is overdue, old ones included, so OVERDUE can sit last without being forgotten. `●` means a change not pushed yet, `↑N` / `↓N` local / remote commits, `h` hidden texts.
 - **It follows edits made anywhere** (Obsidian, an editor, a `git pull`). It rereads only the files that changed.
 
 Hand-written ANSI, no TUI framework. Python standard library plus `psutil`, which only finds the panel's process after a Herdr restart.
@@ -72,7 +72,7 @@ now_note = ""                       # no NOW section
 ```
 
 ```
- TASKS                        ⚠1 14:05
+ TASKS                       ⚠ 1 14:05
 ▸ PRIORITY 2 ─────────────────────────
  1 Ship the pricing page          today
  2 Call the bank                  today
@@ -209,7 +209,7 @@ Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas ab
 - **Vencidas viejas:** las que llevan más de 14 días vencidas (`stale_days`) se juntan en una línea debajo de VENCIDAS. `v`, o un clic en esa línea, las muestra dentro de VENCIDAS como tareas normales (se pueden arrastrar a un día, usar `<` `>`, abrir). La misma línea las vuelve a ocultar.
 - **Mover entre días:** arrastra una tarea a HOY o MAÑANA, o usa `<` / `>`, y el panel cambia la fecha `📅` en la línea de esa tarea, en su propia nota, y nada más. Antes de escribir vuelve a buscar la tarea; si la línea cambió, no toca nada y te avisa.
 - **Receta "hoy primero":** con `sections = ["priority", "today", "tomorrow", "next", "overdue"]`, `priority_is_today = true` y `now_note = ""`, PRIORIDAD significa "hoy, antes que nada". Fijar una tarea le pone la fecha de hoy; si no la terminas, la arrastras a MAÑANA (o `>`) y sale de PRIORIDAD; si algo de MAÑANA se vuelve urgente, lo arrastras a PRIORIDAD. Una tarea fijada que no terminaste queda con la fecha de ayer, en rojo, hasta que la muevas.
-- **Encabezado:** cada título muestra su contador en otro color (rojo en vencidas). Arriba, `⚠N` cuenta todas las vencidas, viejas incluidas; `●` es un cambio sin subir; `↑N` / `↓N` commits locales / remotos.
+- **Encabezado:** cada título muestra su contador en otro color (rojo en vencidas). Arriba, `⚠ N` cuenta todas las vencidas, viejas incluidas; `●` es un cambio sin subir; `↑N` / `↓N` commits locales / remotos.
 - **Teclas:**
   - `p` fija o quita una tarea; `Shift+↑↓` (o `K`/`J`) la sube o baja en PRIORIDAD.
   - `>` / `<` mueven la fecha un día después / antes (nunca antes de hoy).
