@@ -51,6 +51,7 @@ class Panel:
         self.section, self.sel = B.PRIORITY, [0] * len(B.SECTION_IDS)
         self.expanded = False
         self.hidden = cfg.start_hidden
+        self.show_stale = False      # v: list the tasks overdue for more than stale_days inside OVERDUE
         self.help = False
         self.search = None           # {"query": str, "results": [Task], "sel": int}
         self.prompt = None           # ("push" | "pull", text)
@@ -91,7 +92,21 @@ class Panel:
         return ids
 
     def items(self, section):
+        """The items of a section as shown. With `v`, OVERDUE also lists the old ones, first, so
+        the whole section reads oldest to newest."""
+        if section == B.OVERDUE and self.show_stale:
+            return self.board.stale_items + self.board.sections[section]
         return self.board.sections[section]
+
+    def toggle_stale(self):
+        if not self.board.stale and not self.show_stale:
+            return
+        self.show_stale = not self.show_stale
+        if self.show_stale:
+            self.section, self.sel[B.OVERDUE] = B.OVERDUE, 0
+        else:
+            self.sel[B.OVERDUE] = max(0, min(self.sel[B.OVERDUE] - self.board.stale,
+                                             len(self.items(B.OVERDUE)) - 1))
 
     def reload(self, force=False):
         """Rescan the vault and the order file; rebuild the board if anything moved."""
@@ -433,6 +448,8 @@ class Panel:
             self.unpin(self.sel[B.PRIORITY])
         elif key in (">", "<"):
             self.shift_day(self.selected(), 1 if key == ">" else -1)
+        elif key == "v":
+            self.toggle_stale()
         elif key == "X":
             self.remove_gone()
         elif key == "enter":
@@ -522,6 +539,8 @@ class Panel:
             self.answer(False)
         elif kind == "header":
             self.section = hit[1]
+        elif kind == "stale":
+            self.toggle_stale()
         elif kind == "item":
             sec, idx = hit[1], hit[2]
             self.section, self.sel[sec] = sec, idx
@@ -669,8 +688,9 @@ class Panel:
 
     def _header(self, w):
         bits = []
-        overdue = len(self.items(B.OVERDUE)) if B.OVERDUE in self._sections_shown() else 0
-        if overdue:  # always in sight, even when OVERDUE is the last section
+        overdue = (len(self.board.sections[B.OVERDUE]) + self.board.stale
+                   if B.OVERDUE in self._sections_shown() else 0)
+        if overdue:  # every overdue task, old ones included; in sight even when OVERDUE is last
             bits.append(f"{RED}{BOLD}⚠{overdue}{RESET}")
         if self.busy:
             bits.append(f"{CYAN}{SPINNER[self.tick % 4]}{RESET}")
@@ -731,8 +751,13 @@ class Panel:
 
     def _sections(self, w, room):
         shown = self._sections_shown()
-        stale = [(f"  {DIM}{self.t['stale'].format(n=self.board.stale, days=self.cfg.stale_days)}{RESET}",
-                  None)] if self.board.stale else []
+        # The line for tasks overdue longer than stale_days sits right under OVERDUE; a click or v
+        # lists them inside the section (and the same line hides them again).
+        stale = []
+        if self.board.stale:
+            text = self.t["stale_hide" if self.show_stale else "stale"].format(n=self.board.stale,
+                                                                                days=self.cfg.stale_days)
+            stale = [(f"  {DIM}{text}{RESET}", ("stale",))]
         room -= len(stale)
         cap = {s: 1 + (min(UNFOCUSED_ROWS.get(s, 3), len(self.items(s))) if self.items(s) else
                        (1 if s == B.PRIORITY else 0)) for s in shown if s != self.section}
@@ -744,7 +769,9 @@ class Panel:
         out = []
         for s in shown:
             out += self._section_lines(s, w, budget[s])
-        return out + stale
+            if s == B.OVERDUE:
+                out, stale = out + stale, []
+        return out + stale  # OVERDUE hidden by the config: the line still shows, at the end
 
     # The footer buttons are one hit for the whole line; split it by column here.
     def hit_at(self, x, y):

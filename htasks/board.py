@@ -3,8 +3,8 @@
 Sections, in order: PRIORITY (your list, in your order), OVERDUE, TODAY, TOMORROW,
 NEXT (the rest of the coming `window_days`), NOW (the "Now" heading of one note).
 A task appears once, in the first section that takes it, so a pinned task with a
-due date shows only in PRIORITY. Overdue tasks older than `stale_days` are counted,
-not listed.
+due date shows only in PRIORITY. Overdue tasks older than `stale_days` go to
+`stale_items` instead of OVERDUE: the panel counts them and lists them on demand (v).
 """
 
 from dataclasses import dataclass, field
@@ -31,7 +31,11 @@ class Item:
 @dataclass
 class Board:
     sections: list = field(default_factory=lambda: [[] for _ in SECTION_IDS])
-    stale: int = 0
+    stale_items: list = field(default_factory=list)  # overdue for more than stale_days, oldest first
+
+    @property
+    def stale(self):
+        return len(self.stale_items)
 
 
 def build(tasks, entries, today, window_days=7, stale_days=14):
@@ -53,7 +57,7 @@ def build(tasks, entries, today, window_days=7, stale_days=14):
         if t.key in shown:
             continue
         if t.due < stale_limit:
-            board.stale += 1
+            board.stale_items.append(Item(t))
             shown.add(t.key)
             continue
         section = (OVERDUE if t.due < today else TODAY if t.due == today else TOMORROW if t.due == tomorrow

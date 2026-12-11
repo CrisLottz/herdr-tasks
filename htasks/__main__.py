@@ -32,7 +32,9 @@ def print_board(cfg):
             due = f"  [{it.task.due}]" if it.task and it.task.due else ""
             print(f"{i:>3}. {it.task.label if it.task else '(gone) ' + it.entry.text}{due}")
     if board.stale:
-        print(f"(+{board.stale} stale overdue)")
+        print(f"== overdue for more than {cfg.stale_days} days ({board.stale})")
+        for i, it in enumerate(board.stale_items, 1):
+            print(f"{i:>3}. {it.task.label}  [{it.task.due}]")
     print(f"{len(v.tasks)} open tasks in {cfg.vault}")
 
 

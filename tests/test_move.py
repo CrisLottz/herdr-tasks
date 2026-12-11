@@ -91,7 +91,7 @@ class MoveTests(unittest.TestCase):
             self.assertIn(f"{YELLOW}", today.split("TODAY")[1])
             overdue = lines[row_of(p, ("header", B.OVERDUE))]
             self.assertIn(f"{RED}", overdue.split("OVERDUE")[1])
-            self.assertIn("⚠1", lines[0])
+            self.assertIn("⚠2", lines[0])  # every overdue task, the one older than 14 days included
 
     def test_pin_with_priority_is_today_sets_today(self):
         with SampleVault() as sv:
@@ -178,6 +178,36 @@ class MoveTests(unittest.TestCase):
             p.on_mouse(Mouse("release", 0, 5, dst))
             self.assertEqual((sv.read("projects/website.md"), sv.read("task_priority.md")), before)
             self.assertEqual(p.flash[0], p.t["no_drop"])
+
+    def test_old_overdue_tasks_open_with_v_or_a_click(self):
+        with SampleVault() as sv:
+            p = self.panel(sv)
+            self.assertEqual([it.task.label for it in p.board.stale_items], ["Renew passport"])
+            lines = p.render(50, 40)
+            self.assertIn("⚠2", lines[0])  # 1 recent + 1 older than 14 days
+            row = row_of(p, ("stale",))
+            overdue_rows = [r for r, h in p.hits.items() if h[:2] in (("header", B.OVERDUE), ("item", B.OVERDUE))]
+            self.assertEqual(row, max(overdue_rows) + 1)  # right under OVERDUE
+            self.assertEqual(labels(p, B.OVERDUE), ["Fix the contact form on phones"])
+            p.on_key("v")
+            self.assertEqual((p.section, p.sel[B.OVERDUE]), (B.OVERDUE, 0))
+            self.assertEqual(labels(p, B.OVERDUE), ["Renew passport", "Fix the contact form on phones"])
+            p.on_key(">")  # an old one can be re-dated like any other
+            self.assertIn("- [ ] Renew passport 📅 2030-01-16", sv.read("travel.md"))
+            self.assertEqual(p.board.stale, 0)
+            self.assertIn("Renew passport", labels(p, B.TOMORROW))
+
+    def test_click_on_the_old_overdue_line_toggles_it(self):
+        with SampleVault() as sv:
+            p = self.panel(sv)
+            p.render(50, 40)
+            p.on_mouse(Mouse("press", 0, 3, row_of(p, ("stale",))))
+            self.assertTrue(p.show_stale)
+            self.assertIn("Renew passport", labels(p, B.OVERDUE))
+            p.render(50, 40)
+            p.on_mouse(Mouse("press", 0, 3, row_of(p, ("stale",))))
+            self.assertFalse(p.show_stale)
+            self.assertNotIn("Renew passport", labels(p, B.OVERDUE))
 
     def test_note_changed_elsewhere_is_not_touched(self):
         with SampleVault() as sv:
