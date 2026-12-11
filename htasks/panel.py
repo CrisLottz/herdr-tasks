@@ -260,6 +260,7 @@ class Panel:
         except (OSError, UnicodeError) as exc:
             self._say(str(exc))
             return False
+        self.vault.forget(task.path)  # the next scan re-reads it even if its stamp didn't move
         if not ok:
             self._say(self.t["changed_elsewhere"])
             self.reload(force=True)

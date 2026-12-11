@@ -74,6 +74,20 @@ class VaultTests(unittest.TestCase):
             self.assertTrue(v.scan())
             self.assertFalse(any(t.path == "todo.md" for t in v.tasks))
 
+    def test_forget_rereads_an_edit_that_kept_size_and_mtime(self):
+        with SampleVault() as sv:
+            v = Vault(sv.cfg)
+            v.scan()
+            st = os.stat(sv.path("travel.md"))
+            text = sv.read("travel.md").replace("📅 2030-01-16", "📅 2030-01-17")
+            sv.write("travel.md", text)
+            os.utime(sv.path("travel.md"), ns=(st.st_atime_ns, st.st_mtime_ns))  # same size, same mtime
+            self.assertFalse(v.scan())  # the stamp alone misses it
+            v.forget("travel.md")
+            self.assertTrue(v.scan())
+            hotel = next(t for t in v.tasks if t.label == "Confirm the hotel")
+            self.assertEqual(hotel.due, date(2030, 1, 17))
+
     def test_missing_vault(self):
         with SampleVault() as sv:
             sv.cfg.vault = os.path.join(sv.tmp, "nope")
