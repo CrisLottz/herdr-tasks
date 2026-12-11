@@ -212,6 +212,12 @@ class Vault:
                 if rel != order_rel and not self._skipped(rel):
                     yield full, rel
 
+    def forget(self, rel):
+        """Make the next scan re-read `rel`. Needed after the panel writes a note itself: two
+        quick edits can leave the same size and, on Windows, the same mtime, so the stamp alone
+        would miss the second one."""
+        self._cache.pop(rel.replace("\\", "/"), None)
+
     def scan(self):
         """Refresh `self.tasks`. Returns True when anything changed."""
         if not self.root or not os.path.isdir(self.root):

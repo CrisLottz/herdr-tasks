@@ -96,6 +96,17 @@ class BoardTests(unittest.TestCase):
             self.assertEqual(self.labels(b.sections[B.NEXT]), ["Write the launch post"])
             self.assertEqual(self.labels(b.sections[B.NOW]), ["Ship the pricing page", "Pick up the parcel"])
             self.assertEqual(b.stale, 1)  # Renew passport, overdue since 2029-12-01
+            self.assertEqual(b.sections[B.MONTH], [])  # Pack (28/02) is next month: in no section
+
+    def test_this_month_is_after_next_and_before_the_month_ends(self):
+        with SampleVault() as sv:
+            sv.write("later.md", "- [ ] Renew the domain 📅 2030-01-28\n- [ ] Set up the profile 📅 2030-01-31\n"
+                                 "- [ ] Pay the rent 📅 2030-02-01\n- [ ] Order the parts 📅 2030-01-22\n")
+            b = self.build(sv)
+            self.assertEqual(self.labels(b.sections[B.MONTH]), ["Renew the domain", "Set up the profile"])
+            self.assertIn("Order the parts", self.labels(b.sections[B.NEXT]))  # day 7 still belongs to NEXT
+            shown = [it.task.label for s in b.sections for it in s if it.task]
+            self.assertNotIn("Pay the rent", shown)  # next month
 
     def test_each_task_once_and_duplicates_pinned_once(self):
         with SampleVault() as sv:

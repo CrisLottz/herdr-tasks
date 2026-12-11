@@ -1,7 +1,8 @@
 """Group tasks into the panel's sections. Pure data, no drawing.
 
 Sections, in order: PRIORITY (your list, in your order), OVERDUE, TODAY, TOMORROW,
-NEXT (the rest of the coming `window_days`), NOW (the "Now" heading of one note).
+NEXT (the rest of the coming `window_days`), MONTH (after NEXT, until the end of the
+calendar month), NOW (the "Now" heading of one note).
 A task appears once, in the first section that takes it, so a pinned task with a
 due date shows only in PRIORITY. Overdue tasks older than `stale_days` go to
 `stale_items` instead of OVERDUE: the panel counts them and lists them on demand (v).
@@ -10,8 +11,8 @@ due date shows only in PRIORITY. Overdue tasks older than `stale_days` go to
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-PRIORITY, OVERDUE, TODAY, TOMORROW, NEXT, NOW = range(6)
-SECTION_IDS = ("priority", "overdue", "today", "tomorrow", "next", "now")
+PRIORITY, OVERDUE, TODAY, TOMORROW, NEXT, NOW, MONTH = range(7)
+SECTION_IDS = ("priority", "overdue", "today", "tomorrow", "next", "now", "month")
 
 
 @dataclass
@@ -61,7 +62,8 @@ def build(tasks, entries, today, window_days=7, stale_days=14):
             shown.add(t.key)
             continue
         section = (OVERDUE if t.due < today else TODAY if t.due == today else TOMORROW if t.due == tomorrow
-                   else NEXT if t.due <= horizon else None)
+                   else NEXT if t.due <= horizon
+                   else MONTH if (t.due.year, t.due.month) == (today.year, today.month) else None)
         if section is not None:
             board.sections[section].append(Item(t))
             shown.add(t.key)

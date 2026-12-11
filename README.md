@@ -30,6 +30,7 @@ A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` ta
 
 - **PRIORITY**: the tasks you pin, in the order you choose. Drag them with the mouse or move them with `Shift+↑↓`.
 - **OVERDUE / TODAY / TOMORROW / NEXT 7 DAYS**: filled automatically from due dates written the [Obsidian Tasks](https://publish.obsidian.md/tasks/) way (`📅 2030-01-20`).
+- **THIS MONTH**: tasks due after NEXT 7 DAYS and before the month ends, so the ones without urgency stay in sight. Drag one onto TODAY or TOMORROW (or press `<`) when you have room for it.
 - **NOW** (optional): the tasks under one heading of one note, e.g. `## Now` in `todo.md`.
 - **Each task appears once**, in the first section that takes it.
 - **Old overdue tasks don't flood the list.** Tasks overdue for more than 14 days (`stale_days`) are folded into one line under OVERDUE. Press `v`, or click that line, to list them inside OVERDUE; they work like any other task there (drag them to a day, `<` `>`, open them). The same line hides them again.
@@ -66,7 +67,7 @@ description = "task panel"
 One way to use it, if you want a single list of what to do today with the most important things on top. PRIORITY becomes "today, before anything else", OVERDUE goes last, and the `## Now` section is not needed:
 
 ```toml
-sections = ["priority", "today", "tomorrow", "next", "overdue"]
+sections = ["priority", "today", "tomorrow", "next", "month", "overdue"]
 priority_is_today = true            # pinning a task also gives it today's due date
 now_note = ""                       # no NOW section
 ```
@@ -133,7 +134,7 @@ order_file = "task_priority.md"     # the priority note, relative to the vault
 now_note = "todo.md"                # optional: a note whose "Now" heading becomes its own list
 now_heading = "Now"
 skip_paths = ["templates"]          # folders whose tasks are ignored
-sections = ["priority", "overdue", "today", "tomorrow", "next", "now"]   # order on screen; leave one out to hide it
+sections = ["priority", "overdue", "today", "tomorrow", "next", "month", "now"]   # order on screen; leave one out to hide it
 priority_is_today = false           # true: pinning also sets today's due date
 window_days = 7                     # how far ahead NEXT looks
 stale_days = 14                     # overdue tasks older than this fold into one line (v shows them)
@@ -205,10 +206,10 @@ Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas ab
 
 - **Instalar:** necesitas Herdr 0.9.5 o superior, Python 3.10 o superior y git. `herdr plugin install CrisLottz/herdr-tasks`, y luego `python bootstrap.py config "ruta/al/vault"` crea la configuración. Para la interfaz en español pon `lang = "es"`.
 - **Atajo:** agrega el bloque `[[keys.command]]` de arriba con `prefix+t`. El panel se abre junto al pane que tengas seleccionado: a su derecha si es ancho, debajo si es angosto o si es la barra de herdr-dashboard.
-- **Secciones:** PRIORIDAD (las que fijas, en tu orden), VENCIDAS, HOY, MAÑANA y PRÓXIMOS 7 DÍAS (salen solas de las fechas `📅`), y AHORA (opcional: las tareas bajo un encabezado de una nota, p. ej. `## Now` de `todo.md`). El orden se elige con `sections` en la configuración.
+- **Secciones:** PRIORIDAD (las que fijas, en tu orden), VENCIDAS, HOY, MAÑANA, PRÓXIMOS 7 DÍAS y ESTE MES (del día 8 al fin de mes; salen solas de las fechas `📅`), y AHORA (opcional: las tareas bajo un encabezado de una nota, p. ej. `## Now` de `todo.md`). El orden se elige con `sections` en la configuración.
 - **Vencidas viejas:** las que llevan más de 14 días vencidas (`stale_days`) se juntan en una línea debajo de VENCIDAS. `v`, o un clic en esa línea, las muestra dentro de VENCIDAS como tareas normales (se pueden arrastrar a un día, usar `<` `>`, abrir). La misma línea las vuelve a ocultar.
 - **Mover entre días:** arrastra una tarea a HOY o MAÑANA, o usa `<` / `>`, y el panel cambia la fecha `📅` en la línea de esa tarea, en su propia nota, y nada más. Antes de escribir vuelve a buscar la tarea; si la línea cambió, no toca nada y te avisa.
-- **Receta "hoy primero":** con `sections = ["priority", "today", "tomorrow", "next", "overdue"]`, `priority_is_today = true` y `now_note = ""`, PRIORIDAD significa "hoy, antes que nada". Fijar una tarea le pone la fecha de hoy; si no la terminas, la arrastras a MAÑANA (o `>`) y sale de PRIORIDAD; si algo de MAÑANA se vuelve urgente, lo arrastras a PRIORIDAD. Una tarea fijada que no terminaste queda con la fecha de ayer, en rojo, hasta que la muevas.
+- **Receta "hoy primero":** con `sections = ["priority", "today", "tomorrow", "next", "month", "overdue"]`, `priority_is_today = true` y `now_note = ""`, PRIORIDAD significa "hoy, antes que nada". Fijar una tarea le pone la fecha de hoy; si no la terminas, la arrastras a MAÑANA (o `>`) y sale de PRIORIDAD; si algo de MAÑANA se vuelve urgente, lo arrastras a PRIORIDAD. Una tarea fijada que no terminaste queda con la fecha de ayer, en rojo, hasta que la muevas.
 - **Encabezado:** cada título muestra su contador en otro color (rojo en vencidas). Arriba, `⚠ N` cuenta todas las vencidas, viejas incluidas; `●` es un cambio sin subir; `↑N` / `↓N` commits locales / remotos.
 - **Teclas:**
   - `p` fija o quita una tarea; `Shift+↑↓` (o `K`/`J`) la sube o baja en PRIORIDAD.
