@@ -1,8 +1,8 @@
 """Git sync for the order file. The panel only calls these after you said yes.
 
-- commit_push(): commits the order file and nothing else (`git commit -- <file>`
-  leaves anything else you had staged alone), then, only if the remote moved,
-  rebases on it, and pushes.
+- commit_push(): commits the order file, plus the notes whose due dates the panel
+  changed, and nothing else (`git commit -- <files>` leaves anything else you had
+  staged alone), then, only if the remote moved, rebases on it, and pushes.
 - check(): `git fetch` and counts how far the remote is ahead. Fetch never touches
   your files.
 - pull(): fetch, then rebase on the remote if it moved.
@@ -59,10 +59,28 @@ class Repo:
     def has_upstream(self):
         return self.git("rev-parse", "--abbrev-ref", "@{u}", check=False).returncode == 0
 
-    def file_dirty(self):
-        """True if the order file differs from the last commit (or is new)."""
-        out = self.git("status", "--porcelain", "--", self.rel_file, check=False)
-        return bool(out.stdout.strip())
+    def _files(self, extra=()):
+        return [self.rel_file] + sorted({p.replace("\\", "/") for p in extra} - {self.rel_file})
+
+    def dirty_files(self, extra=()):
+        """Which of the order file and `extra` (notes the panel edited) differ from the last commit."""
+        files = self._files(extra)
+        # -z: paths come unquoted (no \303\251 escapes for accented names); a rename is
+        # "R  new\0old\0", so the entry after an R or C is skipped.
+        out = self.git("status", "--porcelain", "-z", "--untracked-files=all", "--", *files, check=False)
+        dirty, parts, i = set(), out.stdout.split("\0"), 0
+        while i < len(parts):
+            entry = parts[i]
+            if len(entry) > 3:
+                dirty.add(entry[3:])
+                i += 1 if entry[0] not in "RC" else 2
+            else:
+                i += 1
+        return [f for f in files if f in dirty]
+
+    def file_dirty(self, extra=()):
+        """True if the order file (or one of `extra`) differs from the last commit (or is new)."""
+        return bool(self.dirty_files(extra))
 
     def _rebase_in_progress(self):
         git_dir = self.git("rev-parse", "--git-dir").stdout.strip()
@@ -97,13 +115,14 @@ class Repo:
             raise GitError("rebase failed, nothing was changed: " + (last_line(out.stderr or out.stdout) or "?"))
         return behind
 
-    def commit_push(self):
-        """Commit the order file if it changed, rebase on the remote if it moved, push.
-        Returns a short message for the panel."""
+    def commit_push(self, extra=()):
+        """Commit the order file and the notes in `extra` that changed, rebase on the remote
+        if it moved, push. Returns a short message for the panel."""
         committed = False
-        if self.file_dirty():
-            self.git("add", "--", self.rel_file)
-            self.git("commit", "-m", self.message, "--", self.rel_file)
+        dirty = self.dirty_files(extra)
+        if dirty:
+            self.git("add", "--", *dirty)
+            self.git("commit", "-m", self.message, "--", *dirty)
             committed = True
         if not self.has_upstream():
             return "committed (no upstream to push to)" if committed else "nothing to commit"

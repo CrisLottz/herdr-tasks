@@ -4,10 +4,12 @@ Data flow:
     Vault.scan() ──► tasks ─┐
                             ├─► board.build() ──► render()
     OrderFile.load() ► entries ┘
-Every change to the priority list goes through _save(): it writes the order file
-right away (so nothing is lost if the panel closes) and, when git sync is on,
-shows the commit & push question. Git runs on a worker thread so the panel never
-freezes; results come back through a queue read in update().
+Every edit goes through _save(): it writes the order file right away (so nothing
+is lost if the panel closes) and, when git sync is on, shows the commit & push
+question. Moving a task to TODAY or TOMORROW (drag, or `<` `>`) rewrites the `📅`
+date on its line in its own note (vault.set_due); those notes join the next commit.
+Git runs on a worker thread so the panel never freezes; results come back through
+a queue read in update().
 """
 
 import os
@@ -25,12 +27,13 @@ from .order import Entry, OrderFile
 from .term import Mouse
 from .ui import (BOLD, CYAN, DIM, GREEN, GREY, MAGENTA, RED, RESET, REVERSE, SPINNER, YELLOW, fit, lr,
                  pad, width, wrap)
-from .vault import Vault
+from .vault import Vault, set_due
 
 SCAN_EVERY = 2.0        # seconds between vault rescans (only changed files are re-read)
 DOUBLE_CLICK = 0.45     # seconds
 UNFOCUSED_ROWS = {B.PRIORITY: 8}  # rows an unfocused section may take; others get 3
 DETAIL_LINES = 6
+DROP_TO = (B.PRIORITY, B.TODAY, B.TOMORROW)  # NEXT has no single day; nothing is moved into OVERDUE
 
 
 class Panel:
@@ -53,7 +56,8 @@ class Panel:
         self.prompt = None           # ("push" | "pull", text)
         self.flash = ("", 0.0)
         self.tick = 0
-        self.dirty_file = False      # order file differs from the last commit
+        self.dirty_file = False      # order file (or a note we re-dated) differs from the last commit
+        self.touched = set()         # notes whose due dates the panel changed, for the next commit
         self.remote = None           # gitsync.RemoteState
         self.asked_head = ""         # remote head we already asked about
         self.busy = None             # name of the running git job
@@ -75,8 +79,14 @@ class Panel:
         self.flash = (msg, time.monotonic() + 3)
 
     def _sections_shown(self):
-        ids = list(range(len(B.SECTION_IDS)))
-        if not self.cfg.now_note:
+        """Sections in the order of `cfg.sections`; PRIORITY is always there (pins need a place)."""
+        ids = []
+        for name in self.cfg.sections or B.SECTION_IDS:
+            if name in B.SECTION_IDS and B.SECTION_IDS.index(name) not in ids:
+                ids.append(B.SECTION_IDS.index(name))
+        if B.PRIORITY not in ids:
+            ids.insert(0, B.PRIORITY)
+        if not self.cfg.now_note and B.NOW in ids:
             ids.remove(B.NOW)
         return ids
 
@@ -105,7 +115,7 @@ class Panel:
 
     def _refresh_dirty(self):
         try:
-            self.dirty_file = self.repo.file_dirty()
+            self.dirty_file = self.repo.file_dirty(self.touched)
         except GitError:
             self.dirty_file = False
 
@@ -158,6 +168,8 @@ class Panel:
             else:
                 self._say(result)
                 self.remote = None
+                if name == "push":
+                    self.touched.clear()  # committed; later edits to those notes are not ours to commit
                 self.reload(force=True)
                 self._next_fetch = time.monotonic() + 2  # refresh the ahead/behind counts
 
@@ -168,7 +180,7 @@ class Panel:
         self.prompt = None
         if kind == "push":
             if yes:
-                self._start("push", self.repo.commit_push)
+                self._push()
             else:
                 self._say(self.t["kept"])
         elif kind == "pull":
@@ -180,31 +192,123 @@ class Panel:
     def sync_now(self):
         if self.repo:
             self.prompt = None
-            self._start("push", self.repo.commit_push)
+            self._push()
 
-    # --- priority edits ------------------------------------------------------------
-    def _save(self, entries, msg, select=None):
-        self.entries = _dedupe(entries)
-        if self.order.save(self.entries):
-            if self.repo:
-                self._refresh_dirty()
-                if self.dirty_file:
-                    self.prompt = ("push", self.t["ask_push"])
+    def _push(self):
+        extra = tuple(self.touched)  # read now, not from the worker thread
+        self._start("push", lambda: self.repo.commit_push(extra))
+
+    # --- edits ---------------------------------------------------------------------
+    def _save(self, entries, msg, select=None, wrote=False):
+        """Every edit ends here. `entries` is the new priority list (None: unchanged); `wrote`
+        means a note got a new due date. Saves, rescans, offers commit & push, rebuilds, and
+        puts the cursor on `select`: a PRIORITY index, or a task key to find in any section."""
+        changed = wrote
+        if entries is not None:
+            self.entries = _dedupe(entries)
+            changed = self.order.save(self.entries) or changed
+        if wrote:
+            self.vault.scan()
+        if changed and self.repo:
+            self._refresh_dirty()
+            if self.dirty_file:
+                self.prompt = ("push", self.t["ask_push"])
         self._rebuild()
-        if select is not None:
+        if isinstance(select, int):
             self.section, self.sel[B.PRIORITY] = B.PRIORITY, max(0, min(select, len(self.entries) - 1))
+        elif isinstance(select, str):
+            self._select_key(select)
         self._say(msg)
 
-    def pin(self, task, index=None):
+    def _select_key(self, key):
+        for s in self._sections_shown():
+            for i, it in enumerate(self.items(s)):
+                if it.key == key:
+                    self.section, self.sel[s] = s, i
+                    return
+
+    def _pinned(self, key):
+        return any(e.key == key for e in self.entries)
+
+    def _day_name(self, day):
+        if day == self.today:
+            return self.t["today"]
+        if day == self.today + timedelta(days=1):
+            return self.t["tomorrow"]
+        return day.strftime("%d/%m")
+
+    def _write_due(self, task, day):
+        """Give `task` the due date `day` in its own note. False (with a message) if it failed."""
+        try:
+            ok = set_due(self.cfg.vault, task, day, self.cfg.updated_field)
+        except (OSError, UnicodeError) as exc:
+            self._say(str(exc))
+            return False
+        if not ok:
+            self._say(self.t["changed_elsewhere"])
+            self.reload(force=True)
+            return False
+        self.touched.add(task.path)
+        return True
+
+    def pin(self, task, index=None, follow=False):
+        """Put `task` in PRIORITY at `index` (default: last). With `priority_is_today` it also
+        gets today's due date, since PRIORITY then means "today, before anything else"."""
         if task is None or self.order is None:
             return
-        if any(e.key == task.key for e in self.entries):
+        if self._pinned(task.key):
             self._say(self.t["already"])
+            return
+        wrote = self.cfg.priority_is_today and task.due != self.today
+        if wrote and not self._write_due(task, self.today):
             return
         index = len(self.entries) if index is None else max(0, min(index, len(self.entries)))
         entries = list(self.entries)
         entries.insert(index, Entry.of(task))
-        self._save(entries, self.t["pinned"], select=index if self.section == B.PRIORITY else None)
+        select = index if follow or self.section == B.PRIORITY else None
+        self._save(entries, self.t["pinned"], select=select, wrote=wrote)
+
+    def send(self, item, dest, index=None):
+        """What a drop does: into PRIORITY the task is pinned at `index`; into TODAY or
+        TOMORROW it gets that due date in its note and, if it was pinned, leaves PRIORITY."""
+        if item is None:
+            return
+        if item.task is None:
+            self._say(self.t["is_gone"])
+            return
+        if dest == B.PRIORITY:
+            self.pin(item.task, index, follow=True)
+            return
+        day = self.today if dest == B.TODAY else self.today + timedelta(days=1)
+        self._set_day(item, day, unpin=True)
+
+    def shift_day(self, item, step):
+        """`>` gives the task the day after its date (overdue or undated: tomorrow); `<` the day
+        before, never earlier than today (overdue: today)."""
+        if item is None:
+            return
+        task = item.task
+        if task is None:
+            self._say(self.t["is_gone"])
+            return
+        due = task.due or self.today
+        if step > 0:
+            day = max(due, self.today) + timedelta(days=1)
+        else:
+            day = max(self.today, due - timedelta(days=1)) if due > self.today else self.today
+        # With priority_is_today a pinned task means "today": another day takes it out of PRIORITY.
+        self._set_day(item, day, unpin=self.cfg.priority_is_today and day != self.today)
+
+    def _set_day(self, item, day, unpin):
+        task = item.task
+        pinned = self._pinned(item.key)
+        wrote = task.due != day
+        entries = [e for e in self.entries if e.key != item.key] if unpin and pinned else None
+        if not wrote and entries is None:
+            return  # already there
+        if wrote and not self._write_due(task, day):
+            return
+        self._save(entries, self.t["to_day"].format(day=self._day_name(day)), select=item.key, wrote=wrote)
 
     def unpin(self, index):
         if 0 <= index < len(self.entries):
@@ -326,6 +430,8 @@ class Panel:
                 self.pin(item.task if item else None)
         elif key in ("x", "delete") and sec == B.PRIORITY:
             self.unpin(self.sel[B.PRIORITY])
+        elif key in (">", "<"):
+            self.shift_day(self.selected(), 1 if key == ">" else -1)
         elif key == "X":
             self.remove_gone()
         elif key == "enter":
@@ -381,17 +487,21 @@ class Panel:
             if not self.drag["active"] and ev.y != self.drag["row"]:
                 self.drag["active"] = True
             if self.drag["active"]:
-                self.drag["target"] = self._drop_index(hit)
+                self.drag["target"] = self._drop_target(hit)
             return True
         if ev.kind == "release" and self.drag:
             d, self.drag = self.drag, None
-            if d["active"] and d["target"] is not None:
-                if d["from"] == B.PRIORITY:
-                    target = d["target"] - (1 if d["target"] > d["index"] else 0)
-                    self.move(d["index"], target)
-                else:
-                    self.pin(d["task"], d["target"])
-                    self.section, self.sel[B.PRIORITY] = B.PRIORITY, min(d["target"], len(self.entries) - 1)
+            if not d["active"]:
+                return True
+            if d["target"] is None:
+                if hit and hit[0] in ("header", "item", "end") and hit[1] != d["from"]:
+                    self._say(self.t["no_drop"])  # dropped on NEXT, OVERDUE or NOW
+                return True
+            dest, index = d["target"]
+            if dest == B.PRIORITY and d["from"] == B.PRIORITY:
+                self.move(d["index"], index - (1 if index > d["index"] else 0))
+            elif dest != d["from"]:
+                self.send(d["item"], dest, index)
             return True
         return True
 
@@ -415,7 +525,7 @@ class Panel:
             sec, idx = hit[1], hit[2]
             self.section, self.sel[sec] = sec, idx
             item = self.items(sec)[idx]
-            self.drag = {"key": item.key, "task": item.task, "from": sec, "index": idx, "row": ev.y,
+            self.drag = {"key": item.key, "item": item, "from": sec, "index": idx, "row": ev.y,
                          "active": False, "target": None}
             if double:
                 self.expanded = not self.expanded
@@ -426,16 +536,17 @@ class Panel:
                 self._search_key("enter")
         return True
 
-    def _drop_index(self, hit):
-        """Where a dragged task would land in PRIORITY (an insert index), or None."""
+    def _drop_target(self, hit):
+        """Where a dragged task would land: (section, insert index), or None. Only PRIORITY
+        has positions; in TODAY and TOMORROW the order comes from the dates."""
         if not hit:
             return None
-        if hit[0] == "header" and hit[1] == B.PRIORITY:
-            return 0
-        if hit[0] == "item" and hit[1] == B.PRIORITY:
-            return hit[2]
         if hit[0] == "priority-end":
-            return len(self.entries)
+            return (B.PRIORITY, len(self.entries))
+        if hit[0] in ("header", "item", "end") and hit[1] in DROP_TO:
+            if hit[1] == B.PRIORITY:
+                return (B.PRIORITY, hit[2] if hit[0] == "item" else 0)
+            return (hit[1], 0)
         return None
 
     # --- drawing -------------------------------------------------------------------
@@ -475,23 +586,31 @@ class Panel:
         meta = task.note_title + (f" · {task.due.strftime('%d/%m/%Y')}" if task.due else "")
         return lines + [f"{DIM}{meta}{RESET}"]
 
-    def _section_title(self, s):
+    def _header_line(self, s, w, focused):
+        """`▸ NAME 3 ────`: the name in the section's colour, the count in its own colour
+        (red for overdue tasks); magenta while a dragged task would drop here."""
         name = self.t["sections"][s].format(days=self.cfg.window_days)
-        return f"{name} {len(self.items(s))}"
+        n = len(self.items(s))
+        target = self.drag["target"] if self.drag and self.drag["active"] else None
+        if target and target[0] == s and s != B.PRIORITY:
+            color = MAGENTA + BOLD
+        else:
+            color = CYAN + BOLD if focused else DIM
+        count = (DIM if not n else RED + BOLD if s == B.OVERDUE else YELLOW + BOLD) + str(n)
+        lead = f"{'▸' if focused else '─'} {name} "
+        rule = "─" * max(0, w - width(lead) - len(str(n)) - 2)
+        return f"{color}{lead}{RESET}{count}{RESET}{color} {rule}{RESET}"
 
     def _section_lines(self, s, w, budget):
         """(text, hit) pairs for one section in at most `budget` lines."""
         items, focused = self.items(s), s == self.section and self.search is None
-        title = self._section_title(s)
-        color = CYAN + BOLD if focused else DIM
-        out = [(f"{color}{'▸' if focused else '─'} {title} {'─' * max(0, w - width(title) - 4)}{RESET}",
-                ("header", s))]
+        end_hit = ("priority-end",) if s == B.PRIORITY else ("end", s)
+        out = [(self._header_line(s, w, focused), ("header", s))]
         if budget <= 1:
             return out
         if not items:
             msg = self.t["empty_priority"] if s == B.PRIORITY else self.t["nothing"]
-            hit = ("priority-end",) if s == B.PRIORITY else None
-            return out + [(f"  {DIM}{msg}{RESET}", hit)]
+            return out + [(f"  {DIM}{msg}{RESET}", end_hit)]
         sel = min(self.sel[s], len(items) - 1)
         room = budget - 1
         details = self._details(items[sel], w - 4) if focused and self.expanded else []
@@ -509,7 +628,7 @@ class Panel:
             line = self._row(items[i], i, s, w - 1)
             if focused and i == sel:
                 text = f"{REVERSE} {pad(line, w - 1)}{RESET}"
-            elif s == B.PRIORITY and target == i:
+            elif s == B.PRIORITY and target == (B.PRIORITY, i):
                 text = f"{MAGENTA}▔{RESET}{line}"  # drop marker: lands above this row
             else:
                 text = " " + line
@@ -518,10 +637,10 @@ class Panel:
                 out += [(f"   {DIM}│{RESET} {d}", ("item", s, i)) for d in details]
         hidden = len(items) - end
         if hidden > 0:
-            out.append((f"  {DIM}… +{hidden}{RESET}", ("priority-end",) if s == B.PRIORITY else None))
+            out.append((f"  {DIM}… +{hidden}{RESET}", end_hit))
         elif s == B.PRIORITY and self.drag and self.drag["active"]:
             # While dragging, a drop zone after the last task lets you drop at the end.
-            mark = MAGENTA if target == len(self.entries) else DIM
+            mark = MAGENTA if target == (B.PRIORITY, len(self.entries)) else DIM
             out.append((f"  {mark}{'▁' * max(1, w - 4)}{RESET}", ("priority-end",)))
         return out[:budget]
 
@@ -549,6 +668,9 @@ class Panel:
 
     def _header(self, w):
         bits = []
+        overdue = len(self.items(B.OVERDUE)) if B.OVERDUE in self._sections_shown() else 0
+        if overdue:  # always in sight, even when OVERDUE is the last section
+            bits.append(f"{RED}{BOLD}⚠{overdue}{RESET}")
         if self.busy:
             bits.append(f"{CYAN}{SPINNER[self.tick % 4]}{RESET}")
         if self.dirty_file:

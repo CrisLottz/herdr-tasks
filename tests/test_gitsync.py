@@ -64,6 +64,19 @@ class GitSyncTests(unittest.TestCase):
         self.assertIn("M  note.md", git(self.a, "status", "--porcelain"))
         self.assertEqual(git(self.a, "rev-parse", "HEAD"), git(self.remote, "rev-parse", "main"))
 
+    def test_commit_push_also_commits_the_redated_notes(self):
+        os.makedirs(os.path.join(self.a, "días"))
+        accented = "días/café.md"  # git quotes such names unless read with -z
+        write(os.path.join(self.a, accented), "- [ ] Coffee 📅 2030-01-15\n")
+        write(os.path.join(self.a, "note.md"), "- [ ] One 📅 2030-01-16\n")
+        write(os.path.join(self.a, "other.md"), "- [ ] Other, edited by hand\n")  # not ours: stays out
+        repo = Repo(self.a, ORDER, "tasks")
+        self.assertEqual(repo.dirty_files(["note.md", accented]), [accented, "note.md"])
+        self.assertEqual(repo.commit_push(["note.md", accented]), "pushed")
+        self.assertEqual(repo.dirty_files(["note.md", accented]), [])
+        self.assertEqual(git(self.a, "status", "--porcelain").split(), ["M", "other.md"])
+        self.assertEqual(git(self.a, "rev-parse", "HEAD"), git(self.remote, "rev-parse", "main"))
+
     def test_check_sees_remote_order_change_and_pull_brings_it(self):
         write(os.path.join(self.a, ORDER), "<!-- herdr-tasks:start -->\n<!-- herdr-tasks:end -->\n")
         Repo(self.a, ORDER, "m").commit_push()

@@ -9,6 +9,8 @@ few seconds costs little more than one stat() per file.
 
 import os
 import re
+import shutil
+import tempfile
 from dataclasses import dataclass
 from datetime import date
 
@@ -123,6 +125,63 @@ def parse_note(text, rel_path, now_heading=None):
         tasks.append(Task(key=task_key(note, raw), text=body, note=note, note_title=title, path=rel_path,
                           line=n, due=parse_due(raw), in_now=now_level is not None))
     return tasks
+
+
+def set_due(root, task, day, updated_field="updated"):
+    """Give `task` the due date `day` in its own note: the date of its `📅` marker is
+    replaced, or a marker is added at the end of the line. Nothing else in the file
+    changes, except the frontmatter `updated_field` (set to today) when there is one.
+
+    The task is looked up again by its key in the file as it is now; `task.line` is not
+    trusted, because the note may have been edited since the last scan. Returns False,
+    without writing, when the task is not there anymore."""
+    path = os.path.join(root, task.path)
+    with open(path, "rb") as f:
+        text = f.read().decode("utf-8")
+    current = next((t for t in parse_note(text, task.path) if t.key == task.key), None)
+    if current is None:
+        return False
+    lines = text.splitlines(keepends=True)
+    line = lines[current.line - 1]
+    body = line.rstrip("\r\n")
+    ending = line[len(body):]
+    stamp = f"📅 {day.isoformat()}"
+    if DUE_RE.search(body):
+        body = re.sub(r"📅\s*\d{4}-\d{2}-\d{2}", stamp, body, count=1)
+    else:
+        body = f"{body.rstrip()} {stamp}"
+    lines[current.line - 1] = body + ending
+    if updated_field:
+        _bump_updated(lines, updated_field)
+    _write_atomic(path, "".join(lines))
+    return True
+
+
+def _bump_updated(lines, field):
+    """Set `field:` in the frontmatter (if the note has it) to today, in place."""
+    if not lines or lines[0].lstrip("﻿").rstrip("\r\n") != "---":
+        return
+    for i in range(1, len(lines)):
+        stripped = lines[i].rstrip("\r\n")
+        if stripped == "---":
+            return
+        if stripped.startswith(f"{field}:"):
+            lines[i] = f"{field}: {date.today().isoformat()}" + lines[i][len(stripped):]
+            return
+
+
+def _write_atomic(path, text):
+    """Write through a temporary file in the same folder, so a crash never leaves half a note."""
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".htasks-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(text.encode("utf-8"))
+        shutil.copymode(path, tmp)  # mkstemp makes 0600 files; keep the note's own mode
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 class Vault:

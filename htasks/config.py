@@ -22,6 +22,8 @@ vault = ""                      # absolute path to your Markdown / Obsidian vaul
 # now_note = "todo.md"              # a note whose "Now" section is shown as its own list
 # now_heading = "Now"
 # skip_paths = ["templates"]        # folders (relative to the vault) whose tasks are ignored
+# sections = ["priority", "overdue", "today", "tomorrow", "next", "now"]   # order on screen; leave one out to hide it
+# priority_is_today = false         # true: pinning a task also gives it today's due date (PRIORITY = today's top)
 # window_days = 7                   # how far ahead "Next" looks
 # stale_days = 14                   # overdue tasks older than this are only counted
 # lang = "en"                       # "en" or "es"
@@ -42,6 +44,8 @@ class Config:
     skip_dirs: list = field(default_factory=lambda: [".git", ".obsidian", ".trash", ".github", ".claude",
                                                      "node_modules"])
     skip_paths: list = field(default_factory=list)
+    sections: list = field(default_factory=lambda: ["priority", "overdue", "today", "tomorrow", "next", "now"])
+    priority_is_today: bool = False
     window_days: int = 7
     stale_days: int = 14
     lang: str = "en"

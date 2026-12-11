@@ -25,10 +25,12 @@ A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` ta
  [y yes] [n later]
 ```
 
-- **PRIORITY**: the tasks you pin, in the order you choose. Drag them with the mouse or move them with `Shift+↑↓`.
+- **PRIORITY**: the tasks you pin, in the order you choose. Drag them with the mouse or move them with `Shift+↑↓`. With `priority_is_today = true`, PRIORITY means "today, before anything else": pinning a task also gives it today's due date.
 - **OVERDUE / TODAY / TOMORROW / NEXT**: filled automatically from due dates written the [Obsidian Tasks](https://publish.obsidian.md/tasks/) way (`📅 2030-01-20`).
 - **NOW**: the tasks under one heading of one note (e.g. `## Now` in `todo.md`). Optional.
 - Each task appears once, in the first section that takes it. Overdue tasks older than two weeks are counted, not listed.
+- **Move tasks between days.** Drag a task onto TODAY or TOMORROW, or press `<` / `>`, and the panel rewrites the `📅` date on that task's line in its own note. Nothing else in the note changes. A task dragged out of PRIORITY is unpinned. NEXT and OVERDUE don't take drops: NEXT has no single day, and nothing should be moved into overdue.
+- Section order is yours (`sections` in the config). The count in each title has its own colour, red for overdue tasks, and the header shows `⚠N` while anything is overdue, so the section can sit last without being forgotten.
 - The panel follows edits made anywhere (Obsidian, an editor, a `git pull`). It rereads only the files that changed.
 
 Hand-written ANSI, no TUI framework. Python standard library plus `psutil`, which only finds the panel's process after a Herdr restart.
@@ -61,6 +63,7 @@ description = "task panel"
 | `Shift+↑` `Shift+↓` or `K` `J` | move the selected task up / down in PRIORITY |
 | `p` | pin the selected task (or unpin it, in PRIORITY) |
 | `x` / `Del` | unpin |
+| `>` / `<` | due date one day later / earlier (overdue or undated: `>` gives tomorrow, `<` today; never before today) |
 | `X` | remove pinned tasks that no longer exist |
 | `Enter` | show the full text, note and due date |
 | `o` | open the task's note in Obsidian |
@@ -74,6 +77,7 @@ Mouse:
 - **Click** selects. **Double-click** shows details. **Click a section title** focuses that section.
 - **Drag a task within PRIORITY** to reorder it. A line marks where it will land; drop it on the bar after the last task to send it to the end.
 - **Drag a task from another section** into PRIORITY to pin it at that spot.
+- **Drag a task onto TODAY or TOMORROW** (title or any row) to give it that due date. The section you are over turns magenta.
 - **The wheel** moves the selection, if Herdr passes it through. With `ui.mouse_capture` on, Herdr may keep the wheel for its own scrollback.
 
 ## Configuration
@@ -90,6 +94,8 @@ order_file = "task_priority.md"     # the priority note, relative to the vault
 now_note = "todo.md"                # optional: a note whose "Now" heading becomes its own list
 now_heading = "Now"
 skip_paths = ["templates"]          # folders whose tasks are ignored
+sections = ["priority", "overdue", "today", "tomorrow", "next", "now"]   # order on screen; leave one out to hide it
+priority_is_today = false           # true: pinning also sets today's due date
 window_days = 7                     # how far ahead NEXT looks
 stale_days = 14                     # overdue tasks older than this are only counted
 lang = "en"                         # "en" or "es"
@@ -97,7 +103,7 @@ start_hidden = false                # start with texts hidden
 git_sync = true                     # offer commit & push, watch the remote
 fetch_minutes = 5                   # how often to `git fetch` (never changes files)
 commit_message = "Reorder task priority"
-updated_field = "updated"           # frontmatter date bumped when the order changes ("" = off)
+updated_field = "updated"           # frontmatter date bumped when the panel edits a note ("" = off)
 ```
 
 ## How the order is stored and synced
@@ -114,7 +120,7 @@ The priority list is an ordinary note in the vault. The panel only touches the l
 - **One task per line, without checkboxes.** Git merges changes made on different machines line by line, and tools that collect `- [ ]` tasks don't count these lines twice. You can also reorder the lines by hand in Obsidian.
 - **How a line finds its task:** by note name plus the task's words, ignoring case, punctuation and the due date. Changing a due date keeps the task's place. Rewording the task does not: the old line shows as `✗ gone` until you remove it with `x` or `X`. Lines are never dropped on their own, because the task may live in a note another machine hasn't pushed yet.
 - **After every change** the file is written at once and the panel asks `commit & push? y/n`.
-  - `y` commits that one file. Anything else you had staged stays staged and uncommitted. If the remote moved, the panel rebases on it and then pushes.
+  - `y` commits that file, plus the notes whose due dates the panel changed. Anything else you had staged stays staged and uncommitted. If the remote moved, the panel rebases on it and then pushes.
   - `n` keeps the change local, shown as `●` in the header. `s` pushes it later.
 - **Every few minutes** the panel runs `git fetch`, which never changes your files. When the remote has new commits it asks `pull? y/n`.
 - **Rebasing needs a clean tree.** Other uncommitted edits are stashed and restored with `git stash pop --index`, so staged changes and renames stay staged.
@@ -149,12 +155,14 @@ Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas ab
 
 - **Instalar:** `herdr plugin install CrisLottz/herdr-tasks`. Luego `python bootstrap.py config "ruta/al/vault"` crea la configuración. Para la interfaz en español pon `lang = "es"`.
 - **Atajo:** agrega el bloque `[[keys.command]]` de arriba con `prefix+t`. El panel se abre junto al pane que tengas seleccionado: a su derecha si es ancho, debajo si es angosto o si es la barra de herdr-dashboard.
-- **Secciones:** PRIORIDAD (las que fijas, en tu orden), VENCIDAS, HOY, MAÑANA y PRÓXIMOS 7 DÍAS (salen solas de las fechas `📅`), y AHORA (las tareas bajo un encabezado de una nota, p. ej. `## Now` de `todo.md`).
+- **Secciones:** PRIORIDAD (las que fijas, en tu orden), VENCIDAS, HOY, MAÑANA y PRÓXIMOS 7 DÍAS (salen solas de las fechas `📅`), y AHORA (las tareas bajo un encabezado de una nota, p. ej. `## Now` de `todo.md`). El orden se elige con `sections` en la configuración.
+- **Mover entre días:** arrastra una tarea a HOY o MAÑANA, o usa `<` / `>`, y el panel cambia la fecha `📅` en la línea de esa tarea, en su propia nota. Con `priority_is_today = true`, PRIORIDAD significa "hoy, antes que nada": fijar una tarea también le pone la fecha de hoy, y sacarla de PRIORIDAD hacia otro día la desfija.
 - **Teclas:**
   - `p` fija o quita una tarea; `Shift+↑↓` (o `K`/`J`) la sube o baja en PRIORIDAD.
+  - `>` / `<` mueven la fecha un día después / antes (nunca antes de hoy).
   - `/` busca en todas las tareas; `Enter` muestra los detalles; `o` abre la nota en Obsidian.
   - `h` oculta los textos; `s` hace commit, pull y push en ese momento.
-- **Mouse:** clic para seleccionar, doble clic para ver los detalles, arrastrar dentro de PRIORIDAD para reordenar, y arrastrar desde otra sección para fijar la tarea ahí.
+- **Mouse:** clic para seleccionar, doble clic para ver los detalles, arrastrar dentro de PRIORIDAD para reordenar, arrastrar desde otra sección para fijar la tarea ahí, y arrastrar a HOY o MAÑANA para darle esa fecha.
 - **Sincronización:**
   - Cada cambio pregunta `¿commit y push? y/n`. El commit incluye solo el archivo de orden.
   - Cada 5 minutos hace `git fetch`, que no toca tus archivos, y si hay commits nuevos pregunta `¿traer? y/n`.
