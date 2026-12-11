@@ -58,7 +58,7 @@ class VaultTests(unittest.TestCase):
             v.scan()
             paths = {t.path for t in v.tasks}
             self.assertEqual(paths, {"projects/website.md", "travel.md", "todo.md"})
-            self.assertEqual(len(v.tasks), 12)
+            self.assertEqual(len(v.tasks), 13)
             self.assertEqual(sum(t.in_now for t in v.tasks), 3)
 
     def test_rescan_sees_edits_and_deletions(self):

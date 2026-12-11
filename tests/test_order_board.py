@@ -92,6 +92,7 @@ class BoardTests(unittest.TestCase):
                              ["Book flights", "Call the bank", "gone:A task that was renamed"])
             self.assertEqual(self.labels(b.sections[B.OVERDUE]), ["Fix the contact form on phones"])
             self.assertEqual(self.labels(b.sections[B.TODAY]), ["Ship the pricing page"])
+            self.assertEqual(self.labels(b.sections[B.TOMORROW]), ["Confirm the hotel"])
             self.assertEqual(self.labels(b.sections[B.NEXT]), ["Write the launch post"])
             self.assertEqual(self.labels(b.sections[B.NOW]), ["Ship the pricing page", "Pick up the parcel"])
             self.assertEqual(b.stale, 1)  # Renew passport, overdue since 2029-12-01
@@ -110,7 +111,7 @@ class BoardTests(unittest.TestCase):
             self.assertEqual([t.label for t in B.search(v.tasks, "PRICING ship")],
                              ["Ship the pricing page", "Ship the pricing page"])
             self.assertEqual([t.label for t in B.search(v.tasks, "trips")],
-                             ["Renew passport", "Book flights", "Pack"])  # matches the note's alias
+                             ["Renew passport", "Book flights", "Confirm the hotel", "Pack"])  # matches the note's alias
             self.assertEqual(B.search(v.tasks, "  "), [])
 
 

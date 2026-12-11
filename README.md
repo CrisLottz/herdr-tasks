@@ -15,6 +15,8 @@ A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` ta
 ─ TODAY 2 ────────────────────────────
  • Send the invoice to ACME       today
  • Book the dentist               today
+─ TOMORROW 1 ─────────────────────────
+ • Confirm the hotel               tmrw
 ─ NEXT 7 DAYS 1 ──────────────────────
  • Write the launch post          20/01
 ─ NOW 1 ──────────────────────────────
@@ -24,7 +26,7 @@ A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` ta
 ```
 
 - **PRIORITY**: the tasks you pin, in the order you choose. Drag them with the mouse or move them with `Shift+↑↓`.
-- **OVERDUE / TODAY / NEXT**: filled automatically from due dates written the [Obsidian Tasks](https://publish.obsidian.md/tasks/) way (`📅 2030-01-20`).
+- **OVERDUE / TODAY / TOMORROW / NEXT**: filled automatically from due dates written the [Obsidian Tasks](https://publish.obsidian.md/tasks/) way (`📅 2030-01-20`).
 - **NOW**: the tasks under one heading of one note (e.g. `## Now` in `todo.md`). Optional.
 - Each task appears once, in the first section that takes it. Overdue tasks older than two weeks are counted, not listed.
 - The panel follows edits made anywhere (Obsidian, an editor, a `git pull`). It rereads only the files that changed.
@@ -147,6 +149,7 @@ Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas ab
 
 - **Instalar:** `herdr plugin install CrisLottz/herdr-tasks`. Luego `python bootstrap.py config "ruta/al/vault"` crea la configuración. Para la interfaz en español pon `lang = "es"`.
 - **Atajo:** agrega el bloque `[[keys.command]]` de arriba con `prefix+t`. El panel se abre junto al pane que tengas seleccionado: a su derecha si es ancho, debajo si es angosto o si es la barra de herdr-dashboard.
+- **Secciones:** PRIORIDAD (las que fijas, en tu orden), VENCIDAS, HOY, MAÑANA y PRÓXIMOS 7 DÍAS (salen solas de las fechas `📅`), y AHORA (las tareas bajo un encabezado de una nota, p. ej. `## Now` de `todo.md`).
 - **Teclas:**
   - `p` fija o quita una tarea; `Shift+↑↓` (o `K`/`J`) la sube o baja en PRIORIDAD.
   - `/` busca en todas las tareas; `Enter` muestra los detalles; `o` abre la nota en Obsidian.

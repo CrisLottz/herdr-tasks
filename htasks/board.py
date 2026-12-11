@@ -1,16 +1,17 @@
 """Group tasks into the panel's sections. Pure data, no drawing.
 
-Sections, in order: PRIORITY (your list, in your order), OVERDUE, TODAY, NEXT
-(the coming `window_days`), NOW (the "Now" heading of one note). A task appears
-once, in the first section that takes it, so a pinned task with a due date shows
-only in PRIORITY. Overdue tasks older than `stale_days` are counted, not listed.
+Sections, in order: PRIORITY (your list, in your order), OVERDUE, TODAY, TOMORROW,
+NEXT (the rest of the coming `window_days`), NOW (the "Now" heading of one note).
+A task appears once, in the first section that takes it, so a pinned task with a
+due date shows only in PRIORITY. Overdue tasks older than `stale_days` are counted,
+not listed.
 """
 
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-PRIORITY, OVERDUE, TODAY, NEXT, NOW = range(5)
-SECTION_IDS = ("priority", "overdue", "today", "next", "now")
+PRIORITY, OVERDUE, TODAY, TOMORROW, NEXT, NOW = range(6)
+SECTION_IDS = ("priority", "overdue", "today", "tomorrow", "next", "now")
 
 
 @dataclass
@@ -46,6 +47,7 @@ def build(tasks, entries, today, window_days=7, stale_days=14):
 
     rest = [t for t in tasks if t.key not in shown]
     dated = sorted((t for t in rest if t.due), key=lambda t: (t.due, t.label.lower()))
+    tomorrow = today + timedelta(days=1)
     horizon, stale_limit = today + timedelta(days=window_days), today - timedelta(days=stale_days)
     for t in dated:
         if t.key in shown:
@@ -54,7 +56,8 @@ def build(tasks, entries, today, window_days=7, stale_days=14):
             board.stale += 1
             shown.add(t.key)
             continue
-        section = OVERDUE if t.due < today else TODAY if t.due == today else NEXT if t.due <= horizon else None
+        section = (OVERDUE if t.due < today else TODAY if t.due == today else TOMORROW if t.due == tomorrow
+                   else NEXT if t.due <= horizon else None)
         if section is not None:
             board.sections[section].append(Item(t))
             shown.add(t.key)
