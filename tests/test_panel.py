@@ -122,11 +122,11 @@ class PanelMouseTests(unittest.TestCase):
             p = Panel(sv.cfg, today=TODAY)
             p.render(50, 40)
             row = row_of(p, ("item", B.PRIORITY, 1))
-            p.on_mouse(Mouse("press", 0, 3, row))
-            p.on_mouse(Mouse("release", 0, 3, row))
+            p.on_mouse(Mouse("press", 0, 10, row))
+            p.on_mouse(Mouse("release", 0, 10, row))
             self.assertEqual(p.sel[B.PRIORITY], 1)
             self.assertFalse(p.expanded)
-            p.on_mouse(Mouse("press", 0, 3, row))
+            p.on_mouse(Mouse("press", 0, 10, row))
             self.assertTrue(p.expanded)
 
     def test_click_on_header_focuses_section_and_wheel_moves(self):

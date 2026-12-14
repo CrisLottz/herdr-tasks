@@ -2,26 +2,26 @@
 
 [English](#herdr-tasks) · [Español](#español)
 
-A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` tasks of a Markdown / Obsidian vault in a pane that stays on screen, with a **priority list you reorder by keyboard or mouse** and tasks you **move between days by dragging them**. Everything is saved in the vault itself, so git syncs it to every machine. After each change the panel asks before it commits and pushes.
+A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` tasks of a Markdown / Obsidian vault in a pane that stays on screen, with a **priority list you reorder by keyboard or mouse**, tasks you **move between days by dragging them**, and tasks you **close with one click** on their `[ ]`. Everything is saved in the vault itself, so git syncs it to every machine. After each change the panel asks before it commits and pushes.
 
 ```
- TASKS                    ⚠ 2 ● 14:05
-▸ PRIORITY 3 ─────────────────────────
- 1 Ship the pricing page          today
- 2 Renew passport                 18/01
- 3 Call the bank
-─ OVERDUE 1 ──────────────────────────
- • Fix the contact form on phones 10/01
+ TASKS                       ⚠ 2 ● 14:05
+▸ PRIORITY 3 ───────────────────────────
+ [ ]  1 Ship the pricing page       today
+ [ ]  2 Renew passport              18/01
+ [ ]  3 Call the bank
+─ OVERDUE 1 ────────────────────────────
+ [ ] Fix the contact form on phones 10/01
   +1 older than 14 days · v shows them
-─ TODAY 2 ────────────────────────────
- • Send the invoice to ACME       today
- • Book the dentist               today
-─ TOMORROW 1 ─────────────────────────
- • Confirm the hotel               tmrw
-─ NEXT 7 DAYS 1 ──────────────────────
- • Write the launch post          20/01
-─ NOW 1 ──────────────────────────────
- • Pick up the parcel
+─ TODAY 2 ──────────────────────────────
+ [ ] Book the dentist               today
+ [ ] Send the invoice to ACME       today
+─ TOMORROW 1 ───────────────────────────
+ [ ] Confirm the hotel               tmrw
+─ NEXT 7 DAYS 1 ────────────────────────
+ [ ] Write the launch post          20/01
+─ NOW 1 ────────────────────────────────
+ [ ] Pick up the parcel
  tasks changed · commit & push?
  [y yes] [n later]
 ```
@@ -35,6 +35,7 @@ A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` ta
 - **Each task appears once**, in the first section that takes it.
 - **Old overdue tasks don't flood the list.** Tasks overdue for more than 14 days (`stale_days`) are folded into one line under OVERDUE. Press `v`, or click that line, to list them inside OVERDUE; they work like any other task there (drag them to a day, `<` `>`, open them). The same line hides them again.
 - **Move tasks between days.** Drag a task onto TODAY or TOMORROW, or press `<` / `>`, and the panel rewrites the `📅` date on that task's line in its own note. Nothing else in the note changes. A task dragged out of PRIORITY is unpinned. NEXT and OVERDUE don't take drops: NEXT has no single day, and nothing should be moved into overdue.
+- **Close a task** with `c`, or a click on its `[ ]`. The panel asks once (`close “…”?`), then marks the line done in its note the [Obsidian Tasks](https://publish.obsidian.md/tasks/) way, `- [x] text 📅 2030-01-20 ✅ 2030-01-15` (today's date after `✅`; the due date stays), takes the task out of PRIORITY if it was pinned, and commits and pushes right away, with no second question.
 - **You choose the order of the sections** (`sections` in the config) and can leave some out.
 - **Header and titles:** each section title shows its count in its own colour (red for overdue). The top line shows `⚠ N` while anything is overdue, old ones included, so OVERDUE can sit last without being forgotten. `●` means a change not pushed yet, `↑N` / `↓N` local / remote commits, `h` hidden texts.
 - **It follows edits made anywhere** (Obsidian, an editor, a `git pull`). It rereads only the files that changed.
@@ -73,18 +74,18 @@ now_note = ""                       # no NOW section
 ```
 
 ```
- TASKS                       ⚠ 1 14:05
-▸ PRIORITY 2 ─────────────────────────
- 1 Ship the pricing page          today
- 2 Call the bank                  today
-─ TODAY 1 ────────────────────────────
- • Book the dentist               today
-─ TOMORROW 1 ─────────────────────────
- • Confirm the hotel               tmrw
-─ NEXT 7 DAYS 1 ──────────────────────
- • Write the launch post          20/01
-─ OVERDUE 1 ──────────────────────────
- • Fix the contact form on phones 10/01
+ TASKS                         ⚠ 1 14:05
+▸ PRIORITY 2 ───────────────────────────
+ [ ]  1 Ship the pricing page       today
+ [ ]  2 Call the bank               today
+─ TODAY 1 ──────────────────────────────
+ [ ] Book the dentist               today
+─ TOMORROW 1 ───────────────────────────
+ [ ] Confirm the hotel               tmrw
+─ NEXT 7 DAYS 1 ────────────────────────
+ [ ] Write the launch post          20/01
+─ OVERDUE 1 ────────────────────────────
+ [ ] Fix the contact form on phones 10/01
 ```
 
 - **Pin** what has to happen first today (`p`, or drag it into PRIORITY). It gets today's date.
@@ -102,6 +103,7 @@ now_note = ""                       # no NOW section
 | `p` | pin the selected task (or unpin it, in PRIORITY) |
 | `x` / `Del` | unpin |
 | `>` / `<` | due date one day later / earlier (overdue or undated: `>` gives tomorrow, `<` today; never before today) |
+| `c` | close the selected task: asks `y` / `n` (`n` or `Esc` cancels), then marks it done, unpins it, commits and pushes |
 | `v` | show / hide the tasks overdue for more than `stale_days` |
 | `X` | remove pinned tasks that no longer exist |
 | `Enter` | show the full text, note and due date |
@@ -114,6 +116,7 @@ now_note = ""                       # no NOW section
 
 Mouse:
 - **Click** selects. **Double-click** shows details. **Click a section title** focuses that section.
+- **Click a task's `[ ]`** to close it (the same question as `c`). Search results have one too. Anywhere else on the row, a click selects and a drag moves, as before.
 - **Drag a task within PRIORITY** to reorder it. A line marks where it will land; drop it on the bar after the last task to send it to the end.
 - **Drag a task from another section** into PRIORITY to pin it at that spot.
 - **Drag a task onto TODAY or TOMORROW** (title or any row) to give it that due date. The section you are over turns magenta.
@@ -143,6 +146,7 @@ start_hidden = false                # start with texts hidden
 git_sync = true                     # offer commit & push, watch the remote
 fetch_minutes = 5                   # how often to `git fetch` (never changes files)
 commit_message = "Reorder task priority"
+close_message = "Close task: {task}"   # commit message for a close; {task} = its text, cut to 60 characters
 updated_field = "updated"           # frontmatter date bumped when the panel edits a note ("" = off)
 ```
 
@@ -160,9 +164,11 @@ The priority list is an ordinary note in the vault. The panel only touches the l
 - **One task per line, without checkboxes.** Git merges changes made on different machines line by line, and tools that collect `- [ ]` tasks don't count these lines twice. You can also reorder the lines by hand in Obsidian.
 - **How a line finds its task:** by note name plus the task's words, ignoring case, punctuation and the due date. Changing a due date keeps the task's place. Rewording the task does not: the old line shows as `✗ gone` until you remove it with `x` or `X`. Lines are never dropped on their own, because the task may live in a note another machine hasn't pushed yet.
 - **Moving a task to another day** edits only the `📅` date on its line, plus the `updated` frontmatter field if the note has one. Before writing, the panel finds the task again in the file as it is now. If the line changed in the meantime (Obsidian, another tool), it writes nothing and says so. The file is replaced atomically and keeps its line endings.
+- **Closing a task** edits only its line (`[ ]` becomes `[x]`, and ` ✅ YYYY-MM-DD` goes after the text and any `📅` date, before a trailing `^block-id`), plus the `updated` field, the same careful way. It is stricter: the line must still have the same words and due date as when the panel read it, or nothing is written.
 - **After every change** the panel asks `commit & push? y/n`.
-  - `y` commits the priority note plus the notes whose due dates the panel changed, and nothing else. Anything else you had staged stays staged and uncommitted. If the remote moved, the panel rebases on it and then pushes.
+  - `y` commits the priority note plus the notes the panel edited (new due dates, closed tasks), and nothing else. Anything else you had staged stays staged and uncommitted. If the remote moved, the panel rebases on it and then pushes.
   - `n` keeps the change local, shown as `●` in the header. `s` pushes it later.
+  - Closing a task is the exception: its question already covered the push, so it commits and pushes at once, with its own message (`close_message`, by default `Close task: <its text>`; set it to `"Close task"` to keep task texts out of git log). Without an upstream the commit stays local; offline, or when the push fails, the panel shows git's message and `s` retries.
 - **Every few minutes** the panel runs `git fetch`, which never changes your files. When the remote has new commits it asks `pull? y/n`.
 - **Rebasing needs a clean tree.** Other uncommitted edits are stashed and restored with `git stash pop --index`, so staged changes and renames stay staged.
 - **On a conflict** the rebase is aborted at once, so the repository is never left half-rebased. The panel shows the message and you resolve it.
@@ -182,7 +188,7 @@ python bootstrap.py panel           # the panel itself, in the current terminal
 
 | File | What it does |
 |---|---|
-| `htasks/vault.py` | finds `- [ ]` tasks (outside code fences), due dates, note titles (first alias, else `title`); re-reads only changed files; rewrites a task's due date |
+| `htasks/vault.py` | finds `- [ ]` tasks (outside code fences), due dates, note titles (first alias, else `title`); re-reads only changed files; rewrites a task's due date or marks it done |
 | `htasks/order.py` | reads and writes the marked list in the order note, atomically |
 | `htasks/board.py` | groups tasks into sections (and the old overdue ones apart); search |
 | `htasks/gitsync.py` | commit only the files the panel changed, fetch / rebase / push, conflict handling |
@@ -202,7 +208,7 @@ MIT
 
 ## Español
 
-Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas abiertas (`- [ ]`) de un vault de Markdown u Obsidian en un panel que se queda en pantalla, con una **lista de prioridad que se reordena con el teclado o el mouse** y tareas que **se mueven entre días arrastrándolas**. Todo se guarda en el propio vault, así que git lo sincroniza entre tus computadoras. Después de cada cambio el panel pregunta antes de hacer commit y push.
+Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas abiertas (`- [ ]`) de un vault de Markdown u Obsidian en un panel que se queda en pantalla, con una **lista de prioridad que se reordena con el teclado o el mouse**, tareas que **se mueven entre días arrastrándolas** y tareas que **se cierran con un clic** en su `[ ]`. Todo se guarda en el propio vault, así que git lo sincroniza entre tus computadoras. Después de cada cambio el panel pregunta antes de hacer commit y push.
 
 - **Instalar:** necesitas Herdr 0.9.5 o superior, Python 3.10 o superior y git. `herdr plugin install CrisLottz/herdr-tasks`, y luego `python bootstrap.py config "ruta/al/vault"` crea la configuración. Para la interfaz en español pon `lang = "es"`.
 - **Atajo:** agrega el bloque `[[keys.command]]` de arriba con `prefix+t`. El panel se abre junto al pane que tengas seleccionado: a su derecha si es ancho, debajo si es angosto o si es la barra de herdr-dashboard.
@@ -214,12 +220,14 @@ Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas ab
 - **Teclas:**
   - `p` fija o quita una tarea; `Shift+↑↓` (o `K`/`J`) la sube o baja en PRIORIDAD.
   - `>` / `<` mueven la fecha un día después / antes (nunca antes de hoy).
+  - `c` cierra la tarea seleccionada: pregunta una vez `¿cerrar «…»?` (`y` sí; `n` o `Esc` cancela), la marca hecha en su nota como lo hace Obsidian Tasks (`- [x] texto 📅 2030-01-20 ✅ 2030-01-15`, con la fecha de hoy y sin tocar la fecha de vencimiento), la quita de PRIORIDAD si estaba fijada y hace commit y push enseguida, sin una segunda pregunta. Si la línea cambió desde que el panel la leyó, no escribe nada.
   - `v` muestra u oculta las vencidas viejas.
   - `/` busca en todas las tareas; `Enter` muestra los detalles; `o` abre la nota en Obsidian.
   - `h` oculta los textos; `s` hace commit, pull y push en ese momento.
-- **Mouse:** clic para seleccionar, doble clic para ver los detalles, arrastrar dentro de PRIORIDAD para reordenar, arrastrar desde otra sección para fijar la tarea ahí, y arrastrar a HOY o MAÑANA para darle esa fecha.
+- **Mouse:** clic para seleccionar, doble clic para ver los detalles, arrastrar dentro de PRIORIDAD para reordenar, arrastrar desde otra sección para fijar la tarea ahí, y arrastrar a HOY o MAÑANA para darle esa fecha. Un clic en el `[ ]` de una tarea (también en los resultados de búsqueda) la cierra, con la misma pregunta que `c`.
 - **Sincronización:**
-  - Cada cambio pregunta `¿commit y push? y/n`. El commit incluye la nota de prioridad y las notas a las que el panel les cambió la fecha, nada más.
+  - Cada cambio pregunta `¿commit y push? y/n`. El commit incluye la nota de prioridad y las notas que el panel editó (fechas nuevas, tareas cerradas), nada más.
+  - Cerrar una tarea es la excepción: su pregunta ya cubre el push, así que hace commit y push al momento, con su propio mensaje (`close_message`, por defecto `Close task: <su texto>`; ponle `"Close task"` si no quieres el texto de la tarea en el historial de git). Sin upstream el commit queda local; sin conexión, o si el push falla, muestra el mensaje de git y `s` lo reintenta.
   - Cada 5 minutos hace `git fetch`, que no toca tus archivos, y si hay commits nuevos pregunta `¿traer? y/n`.
   - Si hay un conflicto, cancela el rebase y te avisa.
 - **Privacidad:** la configuración vive fuera del plugin y este repo no contiene datos de ningún vault. Las pruebas usan un vault inventado.
