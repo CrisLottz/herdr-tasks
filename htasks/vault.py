@@ -15,6 +15,8 @@ from dataclasses import dataclass
 from datetime import date
 
 TASK_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[ \]\s+(.+?)\s*$")
+CHECKBOX_RE = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)\[ \]")
+BLOCK_ID_RE = re.compile(r"\s+\^[A-Za-z0-9-]+$")  # an Obsidian block link (`^abc123`) ends the line
 DUE_RE = re.compile(r"\s*📅\s*(\d{4})-(\d{2})-(\d{2})")
 LINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
@@ -150,6 +152,37 @@ def set_due(root, task, day, updated_field="updated"):
         body = re.sub(r"📅\s*\d{4}-\d{2}-\d{2}", stamp, body, count=1)
     else:
         body = f"{body.rstrip()} {stamp}"
+    lines[current.line - 1] = body + ending
+    if updated_field:
+        _bump_updated(lines, updated_field)
+    _write_atomic(path, "".join(lines))
+    return True
+
+
+def close_task(root, task, day, updated_field="updated"):
+    """Mark `task` done in its own note the way Obsidian Tasks does: `- [ ] text` becomes
+    `- [x] text ✅ YYYY-MM-DD` (the date is `day`), after any `📅` date and before a
+    trailing `^block-id`. Nothing else in the file changes, except the frontmatter
+    `updated_field` (set to today) when there is one.
+
+    Stricter than set_due, because closing cannot be undone from the panel: the line must
+    still read exactly as it did at the last scan (same words and due date; it may have
+    moved). Returns False, without writing, when it does not."""
+    path = os.path.join(root, task.path)
+    with open(path, "rb") as f:
+        text = f.read().decode("utf-8")
+    same = [t for t in parse_note(text, task.path) if (t.key, t.text, t.due) == (task.key, task.text, task.due)]
+    current = next((t for t in same if t.line == task.line), same[0] if same else None)
+    if current is None:
+        return False
+    lines = text.splitlines(keepends=True)
+    line = lines[current.line - 1]
+    body = line.rstrip("\r\n")
+    ending = line[len(body):]
+    body = CHECKBOX_RE.sub(r"\1[x]", body.rstrip(), count=1)
+    stamp = f" ✅ {day.isoformat()}"
+    block = BLOCK_ID_RE.search(body)
+    body = body[:block.start()] + stamp + body[block.start():] if block else body + stamp
     lines[current.line - 1] = body + ending
     if updated_field:
         _bump_updated(lines, updated_field)

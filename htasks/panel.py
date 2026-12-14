@@ -8,6 +8,8 @@ Every edit goes through _save(): it writes the order file right away (so nothing
 is lost if the panel closes) and, when git sync is on, shows the commit & push
 question. Moving a task to TODAY or TOMORROW (drag, or `<` `>`) rewrites the `📅`
 date on its line in its own note (vault.set_due); those notes join the next commit.
+Closing a task (`c`, or a click on its `[ ]`) asks once, marks its line done
+(vault.close_task), unpins it, and commits & pushes without a second question.
 Git runs on a worker thread so the panel never freezes; results come back through
 a queue read in update().
 """
@@ -27,13 +29,15 @@ from .order import Entry, OrderFile
 from .term import Mouse
 from .ui import (BOLD, CYAN, DIM, GREEN, GREY, MAGENTA, RED, RESET, REVERSE, SPINNER, YELLOW, fit, lr,
                  pad, width, wrap)
-from .vault import Vault, set_due
+from .vault import Vault, close_task, set_due
 
 SCAN_EVERY = 2.0        # seconds between vault rescans (only changed files are re-read)
 DOUBLE_CLICK = 0.45     # seconds
 UNFOCUSED_ROWS = {B.PRIORITY: 8}  # rows an unfocused section may take; others get 3
 DETAIL_LINES = 6
 DROP_TO = (B.PRIORITY, B.TODAY, B.TOMORROW)  # NEXT and MONTH have no single day; nothing is moved into OVERDUE
+CHECKBOX = "[ ]"        # plain ASCII: always 3 cells, whatever the font
+CHECK_COLS = 4          # a press in screen columns 0-3 of a task row (margin + "[ ]") closes it
 
 
 class Panel:
@@ -54,19 +58,22 @@ class Panel:
         self.show_stale = False      # v: list the tasks overdue for more than stale_days inside OVERDUE
         self.help = False
         self.search = None           # {"query": str, "results": [Task], "sel": int}
-        self.prompt = None           # ("push" | "pull", text)
+        self.prompt = None           # ("push" | "pull", text) or ("close", vault.Task)
         self.flash = ("", 0.0)
         self.tick = 0
         self.dirty_file = False      # order file (or a note we re-dated) differs from the last commit
-        self.touched = set()         # notes whose due dates the panel changed, for the next commit
+        self.touched = set()         # notes the panel edited (due dates, closed tasks), for the next commit
         self.remote = None           # gitsync.RemoteState
         self.asked_head = ""         # remote head we already asked about
         self.busy = None             # name of the running git job
+        self._push_waiting = False   # a push asked for while another git job ran; starts after it
+        self._pushing = set()        # the notes the running push commits
         self._jobs = queue.Queue()
         self._next_scan = 0.0
         self._next_fetch = time.monotonic() + 3  # first fetch shortly after start
         self.drag = None             # {"key", "task", "from", "index", "row", "active", "target"}
         self.hits = {}               # screen row -> ("item", section, index) | ("header", section) | ...
+        self.check_rows = set()      # screen rows that draw a task's [ ] box
         self._last_click = (0.0, -1)
         self._loaded_today = self.today
         self.reload(force=True)
@@ -166,6 +173,9 @@ class Panel:
             try:
                 name, ok, result = self._jobs.get_nowait()
             except queue.Empty:
+                if self._push_waiting and not self.busy:
+                    self._push_waiting = False
+                    self._push()
                 return
             self.busy = None
             if not ok:
@@ -177,7 +187,7 @@ class Panel:
                 self.remote = result
                 self._refresh_dirty()  # a commit made outside the panel (a hook, Obsidian Git) clears ●
                 if (result.behind and result.head != self.asked_head
-                        and (self.prompt is None or self.prompt[0] != "push")):
+                        and (self.prompt is None or self.prompt[0] not in ("push", "close"))):
                     self.asked_head = result.head
                     extra = self.t["ask_pull_extra"] if result.order_changed else ""
                     self.prompt = ("pull", self.t["ask_pull"].format(n=result.behind, extra=extra))
@@ -185,14 +195,16 @@ class Panel:
                 self._say(result)
                 self.remote = None
                 if name == "push":
-                    self.touched.clear()  # committed; later edits to those notes are not ours to commit
+                    # Committed. Later edits to those notes are not ours to commit; notes edited
+                    # while this push ran were not in it and stay for the next one.
+                    self.touched -= self._pushing
                 self.reload(force=True)
                 self._next_fetch = time.monotonic() + 2  # refresh the ahead/behind counts
 
     def answer(self, yes):
         if not self.prompt:
             return
-        kind, _ = self.prompt
+        kind, what = self.prompt
         self.prompt = None
         if kind == "push":
             if yes:
@@ -204,21 +216,34 @@ class Panel:
                 self._start("pull", self.repo.pull)
             else:
                 self._say(self.t["skipped_pull"])
+        elif kind == "close":
+            if yes:
+                self.close(what)
+            else:
+                self._say(self.t["not_closed"])
 
     def sync_now(self):
         if self.repo:
-            self.prompt = None
+            if self.prompt and self.prompt[0] != "close":  # s answers push / pull, not a close
+                self.prompt = None
             self._push()
 
     def _push(self):
+        """Commit & push the order file and the notes the panel edited. If another git job is
+        running (the periodic fetch), the push starts when it ends instead of being dropped."""
+        if self.busy:
+            self._push_waiting = True
+            return
         extra = tuple(self.touched)  # read now, not from the worker thread
+        self._pushing = set(extra)
         self._start("push", lambda: self.repo.commit_push(extra))
 
     # --- edits ---------------------------------------------------------------------
-    def _save(self, entries, msg, select=None, wrote=False):
+    def _save(self, entries, msg, select=None, wrote=False, push=False):
         """Every edit ends here. `entries` is the new priority list (None: unchanged); `wrote`
-        means a note got a new due date. Saves, rescans, offers commit & push, rebuilds, and
-        puts the cursor on `select`: a PRIORITY index, or a task key to find in any section."""
+        means the panel edited a note (a new due date, a closed task). Saves, rescans, offers
+        commit & push (or, with `push`, starts it without asking), rebuilds, and puts the
+        cursor on `select`: a PRIORITY index, or a task key to find in any section."""
         changed = wrote
         if entries is not None:
             self.entries = _dedupe(entries)
@@ -227,7 +252,9 @@ class Panel:
             self.vault.scan()
         if changed and self.repo:
             self._refresh_dirty()
-            if self.dirty_file:
+            if self.dirty_file and push:
+                self._push()
+            elif self.dirty_file:
                 self.prompt = ("push", self.t["ask_push"])
         self._rebuild()
         if isinstance(select, int):
@@ -255,8 +282,13 @@ class Panel:
 
     def _write_due(self, task, day):
         """Give `task` the due date `day` in its own note. False (with a message) if it failed."""
+        return self._write_note(task, set_due, day)
+
+    def _write_note(self, task, write, day):
+        """Edit `task`'s line in its own note with `write` (vault.set_due or vault.close_task).
+        False (with a message, after a rescan) if the line changed since the scan or it failed."""
         try:
-            ok = set_due(self.cfg.vault, task, day, self.cfg.updated_field)
+            ok = write(self.cfg.vault, task, day, self.cfg.updated_field)
         except (OSError, UnicodeError) as exc:
             self._say(str(exc))
             return False
@@ -267,6 +299,24 @@ class Panel:
             return False
         self.touched.add(task.path)
         return True
+
+    def ask_close(self, obj):
+        """`c`, or a click on a row's [ ]: ask once before closing the task (see close)."""
+        if obj is None:
+            return
+        task = self._task_of(obj)
+        if task is None:
+            self._say(self.t["is_gone"])
+            return
+        self.prompt = ("close", task)
+
+    def close(self, task):
+        """Mark `task` done in its note (`- [x] … ✅ today`), take it out of PRIORITY if it is
+        pinned, and commit & push at once: the close question already covered that."""
+        if not self._write_note(task, close_task, self.today):
+            return
+        entries = [e for e in self.entries if e.key != task.key] if self._pinned(task.key) else None
+        self._save(entries, self.t["closed"], wrote=True, push=True)
 
     def pin(self, task, index=None, follow=False):
         """Put `task` in PRIORITY at `index` (default: last). With `priority_is_today` it also
@@ -407,6 +457,9 @@ class Panel:
         if self.prompt and key in ("y", "Y", "n", "N"):
             self.answer(key in ("y", "Y"))
             return True
+        if self.prompt and self.prompt[0] == "close" and key == "esc":
+            self.answer(False)
+            return True
         if self.search is not None:
             return self._search_key(key)
         if key in ("q", "Q"):
@@ -449,6 +502,8 @@ class Panel:
             self.unpin(self.sel[B.PRIORITY])
         elif key in (">", "<"):
             self.shift_day(self.selected(), 1 if key == ">" else -1)
+        elif key == "c":
+            self.ask_close(self.selected())
         elif key == "v":
             self.toggle_stale()
         elif key == "X":
@@ -546,6 +601,10 @@ class Panel:
             sec, idx = hit[1], hit[2]
             self.section, self.sel[sec] = sec, idx
             item = self.items(sec)[idx]
+            if not item.gone and self._on_checkbox(ev):
+                self._last_click = (0.0, -1)  # a click on the text right after is not a double-click
+                self.ask_close(item)
+                return True
             self.drag = {"key": item.key, "item": item, "from": sec, "index": idx, "row": ev.y,
                          "active": False, "target": None}
             if double:
@@ -553,9 +612,15 @@ class Panel:
                 self.drag = None
         elif kind == "result":
             self.search["sel"] = hit[1]
-            if double:
+            if self._on_checkbox(ev):
+                self._last_click = (0.0, -1)
+                self.ask_close(self.search["results"][hit[1]])
+            elif double:
                 self._search_key("enter")
         return True
+
+    def _on_checkbox(self, ev):
+        return ev.x < CHECK_COLS and ev.y in self.check_rows
 
     def _drop_target(self, hit):
         """Where a dragged task would land: (section, insert index), or None. Only PRIORITY
@@ -588,10 +653,10 @@ class Panel:
         return task.label if task else fallback
 
     def _row(self, item, idx, section, w):
+        # Every task row starts with its [ ] box (a click there closes it); a gone task has none.
+        lead = " " * (len(CHECKBOX) + 1) if item.gone else f"{GREY}{CHECKBOX}{RESET} "
         if section == B.PRIORITY:
-            lead = f"{CYAN}{idx + 1:>2}{RESET} "
-        else:
-            lead = f"{GREY}•{RESET} "
+            lead += f"{CYAN}{idx + 1:>2}{RESET} "
         if item.gone:
             text = f"{DIM}{self._text(None, item.entry.text)}{RESET}"
             return lr(lead + text, f"{RED}{self.t['gone']}{RESET}", w)
@@ -677,7 +742,7 @@ class Panel:
         start = max(0, min(s["sel"] - visible // 2, len(res) - visible))
         for i in range(start, min(len(res), start + visible)):
             t = res[i]
-            line = lr(f"{GREY}•{RESET} {self._text(t)}", f"{DIM}{t.note_title[:14]}{RESET}", w - 1)
+            line = lr(f"{GREY}{CHECKBOX}{RESET} {self._text(t)}", f"{DIM}{t.note_title[:14]}{RESET}", w - 1)
             text = f"{REVERSE} {pad(line, w - 1)}{RESET}" if i == s["sel"] else " " + line
             out.append((text, ("result", i)))
         return out
@@ -706,10 +771,22 @@ class Panel:
         bits.append(f"{DIM}{time.strftime('%H:%M')}{RESET}")
         return lr(f" {CYAN}{BOLD}{self.t['title']}{RESET}", " ".join(bits) + " ", w)
 
+    def _close_question(self, task, w):
+        """`close “text”?` on one line: the text is cut to fit, and stays hidden with `h`."""
+        fmt = self.t["ask_close"]
+        room = max(1, w - 1 - width(fmt.format(task="")))
+        text = self._text(task)
+        if width(text) > room:
+            text = fit(text, room - 1).replace(RESET, "") + "…"
+        return fmt.format(task=text)
+
     def _footer(self, w):
         if self.prompt:
-            q = self.prompt[1]
-            yes, no = f" {GREEN}[{self.t['yes']}]{RESET}", f" {GREY}[{self.t['no']}]{RESET}"
+            kind, q = self.prompt
+            no = self.t["no"]
+            if kind == "close":
+                q, no = self._close_question(q, w), self.t["cancel"]
+            yes, no = f" {GREEN}[{self.t['yes']}]{RESET}", f" {GREY}[{no}]{RESET}"
             # The buttons go on their own line when the question is long.
             return [(f" {YELLOW}{q}{RESET}", None), (yes + no, "buttons")]
         msg, until = self.flash
@@ -741,12 +818,16 @@ class Panel:
             body = self._sections(w, room)
         body = body[:room]
         lines = [(self._header(w), None)] + body + [("", None)] * (room - len(body)) + footer
-        self.hits = {}
+        self.hits, self.check_rows = {}, set()
         for row, (text, hit) in enumerate(lines):
             if hit == "buttons":
                 yes_w = width(f" [{self.t['yes']}]")
                 self.hits[row] = ("buttons", yes_w)
             elif hit:
+                # A task's own row comes before its detail lines, which share its hit: only
+                # that first row draws the [ ] box.
+                if hit[0] in ("item", "result") and hit not in self.hits.values():
+                    self.check_rows.add(row)
                 self.hits[row] = hit
         return [fit(text, w) for text, _ in lines][:h]
 
