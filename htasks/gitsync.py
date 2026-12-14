@@ -115,14 +115,15 @@ class Repo:
             raise GitError("rebase failed, nothing was changed: " + (last_line(out.stderr or out.stdout) or "?"))
         return behind
 
-    def commit_push(self, extra=()):
+    def commit_push(self, extra=(), message=None):
         """Commit the order file and the notes in `extra` that changed, rebase on the remote
-        if it moved, push. Returns a short message for the panel."""
+        if it moved, push. `message` replaces the configured commit message for this commit
+        (a closed task names itself). Returns a short message for the panel."""
         committed = False
         dirty = self.dirty_files(extra)
         if dirty:
             self.git("add", "--", *dirty)
-            self.git("commit", "-m", self.message, "--", *dirty)
+            self.git("commit", "-m", message or self.message, "--", *dirty)
             committed = True
         if not self.has_upstream():
             return "committed (no upstream to push to)" if committed else "nothing to commit"

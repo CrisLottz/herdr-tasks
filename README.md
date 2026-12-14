@@ -36,7 +36,6 @@ A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` ta
 - **Old overdue tasks don't flood the list.** Tasks overdue for more than 14 days (`stale_days`) are folded into one line under OVERDUE. Press `v`, or click that line, to list them inside OVERDUE; they work like any other task there (drag them to a day, `<` `>`, open them). The same line hides them again.
 - **Move tasks between days.** Drag a task onto TODAY or TOMORROW, or press `<` / `>`, and the panel rewrites the `📅` date on that task's line in its own note. Nothing else in the note changes. A task dragged out of PRIORITY is unpinned. NEXT and OVERDUE don't take drops: NEXT has no single day, and nothing should be moved into overdue.
 - **Close a task** with `c`, or a click on its `[ ]`. The panel asks once (`close “…”?`), then marks the line done in its note the [Obsidian Tasks](https://publish.obsidian.md/tasks/) way, `- [x] text 📅 2030-01-20 ✅ 2030-01-15` (today's date after `✅`; the due date stays), takes the task out of PRIORITY if it was pinned, and commits and pushes right away, with no second question.
-- **Close a task** with `c`, or a click on its `[ ]`. The panel asks once (`close “…”?`), then marks the line done in its note the [Obsidian Tasks](https://publish.obsidian.md/tasks/) way, `- [x] text 📅 2030-01-20 ✅ 2030-01-15` (today's date after `✅`; the due date stays), takes the task out of PRIORITY if it was pinned, and commits and pushes right away, with no second question.
 - **You choose the order of the sections** (`sections` in the config) and can leave some out.
 - **Header and titles:** each section title shows its count in its own colour (red for overdue). The top line shows `⚠ N` while anything is overdue, old ones included, so OVERDUE can sit last without being forgotten. `●` means a change not pushed yet, `↑N` / `↓N` local / remote commits, `h` hidden texts.
 - **It follows edits made anywhere** (Obsidian, an editor, a `git pull`). It rereads only the files that changed.
@@ -147,6 +146,7 @@ start_hidden = false                # start with texts hidden
 git_sync = true                     # offer commit & push, watch the remote
 fetch_minutes = 5                   # how often to `git fetch` (never changes files)
 commit_message = "Reorder task priority"
+close_message = "Close task: {task}"   # commit message for a close; {task} = its text, cut to 60 characters
 updated_field = "updated"           # frontmatter date bumped when the panel edits a note ("" = off)
 ```
 
@@ -168,7 +168,7 @@ The priority list is an ordinary note in the vault. The panel only touches the l
 - **After every change** the panel asks `commit & push? y/n`.
   - `y` commits the priority note plus the notes the panel edited (new due dates, closed tasks), and nothing else. Anything else you had staged stays staged and uncommitted. If the remote moved, the panel rebases on it and then pushes.
   - `n` keeps the change local, shown as `●` in the header. `s` pushes it later.
-  - Closing a task is the exception: its question already covered the push, so it commits and pushes at once. Without an upstream the commit stays local; offline, or when the push fails, the panel shows git's message and `s` retries.
+  - Closing a task is the exception: its question already covered the push, so it commits and pushes at once, with its own message (`close_message`, by default `Close task: <its text>`; set it to `"Close task"` to keep task texts out of git log). Without an upstream the commit stays local; offline, or when the push fails, the panel shows git's message and `s` retries.
 - **Every few minutes** the panel runs `git fetch`, which never changes your files. When the remote has new commits it asks `pull? y/n`.
 - **Rebasing needs a clean tree.** Other uncommitted edits are stashed and restored with `git stash pop --index`, so staged changes and renames stay staged.
 - **On a conflict** the rebase is aborted at once, so the repository is never left half-rebased. The panel shows the message and you resolve it.
@@ -227,7 +227,7 @@ Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas ab
 - **Mouse:** clic para seleccionar, doble clic para ver los detalles, arrastrar dentro de PRIORIDAD para reordenar, arrastrar desde otra sección para fijar la tarea ahí, y arrastrar a HOY o MAÑANA para darle esa fecha. Un clic en el `[ ]` de una tarea (también en los resultados de búsqueda) la cierra, con la misma pregunta que `c`.
 - **Sincronización:**
   - Cada cambio pregunta `¿commit y push? y/n`. El commit incluye la nota de prioridad y las notas que el panel editó (fechas nuevas, tareas cerradas), nada más.
-  - Cerrar una tarea es la excepción: su pregunta ya cubre el push, así que hace commit y push al momento. Sin upstream el commit queda local; sin conexión, o si el push falla, muestra el mensaje de git y `s` lo reintenta.
+  - Cerrar una tarea es la excepción: su pregunta ya cubre el push, así que hace commit y push al momento, con su propio mensaje (`close_message`, por defecto `Close task: <su texto>`; ponle `"Close task"` si no quieres el texto de la tarea en el historial de git). Sin upstream el commit queda local; sin conexión, o si el push falla, muestra el mensaje de git y `s` lo reintenta.
   - Cada 5 minutos hace `git fetch`, que no toca tus archivos, y si hay commits nuevos pregunta `¿traer? y/n`.
   - Si hay un conflicto, cancela el rebase y te avisa.
 - **Privacidad:** la configuración vive fuera del plugin y este repo no contiene datos de ningún vault. Las pruebas usan un vault inventado.

@@ -68,6 +68,7 @@ class Panel:
         self.busy = None             # name of the running git job
         self._push_waiting = False   # a push asked for while another git job ran; starts after it
         self._pushing = set()        # the notes the running push commits
+        self._push_message = None    # commit message for the next push (a close), else the configured one
         self._jobs = queue.Queue()
         self._next_scan = 0.0
         self._next_fetch = time.monotonic() + 3  # first fetch shortly after start
@@ -228,22 +229,27 @@ class Panel:
                 self.prompt = None
             self._push()
 
-    def _push(self):
-        """Commit & push the order file and the notes the panel edited. If another git job is
-        running (the periodic fetch), the push starts when it ends instead of being dropped."""
+    def _push(self, message=None):
+        """Commit & push the order file and the notes the panel edited, with `message` if given
+        (a close) or the configured one. If another git job is running (the periodic fetch),
+        the push starts when it ends instead of being dropped, and keeps its message."""
+        if message:
+            self._push_message = message
         if self.busy:
             self._push_waiting = True
             return
         extra = tuple(self.touched)  # read now, not from the worker thread
+        message, self._push_message = self._push_message, None
         self._pushing = set(extra)
-        self._start("push", lambda: self.repo.commit_push(extra))
+        self._start("push", lambda: self.repo.commit_push(extra, message))
 
     # --- edits ---------------------------------------------------------------------
-    def _save(self, entries, msg, select=None, wrote=False, push=False):
+    def _save(self, entries, msg, select=None, wrote=False, push=False, message=None):
         """Every edit ends here. `entries` is the new priority list (None: unchanged); `wrote`
         means the panel edited a note (a new due date, a closed task). Saves, rescans, offers
-        commit & push (or, with `push`, starts it without asking), rebuilds, and puts the
-        cursor on `select`: a PRIORITY index, or a task key to find in any section."""
+        commit & push (or, with `push`, starts it without asking, committing with `message`),
+        rebuilds, and puts the cursor on `select`: a PRIORITY index, or a task key to find in
+        any section."""
         changed = wrote
         if entries is not None:
             self.entries = _dedupe(entries)
@@ -253,7 +259,7 @@ class Panel:
         if changed and self.repo:
             self._refresh_dirty()
             if self.dirty_file and push:
-                self._push()
+                self._push(message)
             elif self.dirty_file:
                 self.prompt = ("push", self.t["ask_push"])
         self._rebuild()
@@ -316,7 +322,16 @@ class Panel:
         if not self._write_note(task, close_task, self.today):
             return
         entries = [e for e in self.entries if e.key != task.key] if self._pinned(task.key) else None
-        self._save(entries, self.t["closed"], wrote=True, push=True)
+        self._save(entries, self.t["closed"], wrote=True, push=True, message=self._close_message(task))
+
+    def _close_message(self, task):
+        """The commit message for closing `task`: `close_message` with {task} replaced by the
+        task's text (cut to 60 characters). A plain replace, so other braces stay as written."""
+        text = task.label
+        if len(text) > 60:
+            text = text[:59].rstrip() + "…"
+        template = self.cfg.close_message or self.cfg.commit_message
+        return template.replace("{task}", text)
 
     def pin(self, task, index=None, follow=False):
         """Put `task` in PRIORITY at `index` (default: last). With `priority_is_today` it also

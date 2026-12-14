@@ -53,12 +53,14 @@ class FakeRepo:
 
     def __init__(self):
         self.pushes = []
+        self.messages = []
 
     def file_dirty(self, extra=()):
         return True
 
-    def commit_push(self, extra=()):
+    def commit_push(self, extra=(), message=None):
         self.pushes.append(sorted(extra))
+        self.messages.append(message)
         return "pushed"
 
 
@@ -137,6 +139,7 @@ class ClosePanelTests(unittest.TestCase):
             self.assertEqual(order_lines(sv), ["1. [[todo]] — Call the bank",
                                                "2. [[website]] — A task that was renamed"])
             self.assertEqual(p.repo.pushes, [["travel.md"]])  # no second question
+            self.assertEqual(p.repo.messages, ["Close task: Book flights"])
             self.assertIsNone(p.prompt)
             p._collect_jobs()
             self.assertEqual(p.flash[0], "pushed")
@@ -227,6 +230,28 @@ class ClosePanelTests(unittest.TestCase):
             p._jobs.put(("check", True, RemoteState()))  # the fetch ends
             p._collect_jobs()
             self.assertEqual(p.repo.pushes, [["travel.md"]])
+            self.assertEqual(p.repo.messages, ["Close task: Book flights"])  # kept while it waited
+
+    def test_close_message_template_long_text_and_fallback(self):
+        with SampleVault() as sv:
+            sv.write("long.md", "- [ ] " + "word " * 30 + "end\n")
+            p = self.panel(sv)
+            long_task = task(sv, ("word " * 30 + "end").strip())
+            msg = p._close_message(long_task)
+            self.assertTrue(msg.startswith("Close task: word word"), msg)
+            self.assertTrue(msg.endswith("…"), msg)
+            self.assertLessEqual(len(msg), len("Close task: ") + 60)
+            sv.cfg.close_message = "Done {task} {other}"  # other braces stay as written
+            self.assertEqual(p._close_message(task(sv, "Book flights")), "Done Book flights {other}")
+            sv.cfg.close_message = ""  # empty: the configured commit message
+            self.assertEqual(p._close_message(task(sv, "Book flights")), sv.cfg.commit_message)
+
+    def test_a_reorder_push_keeps_the_configured_message(self):
+        with SampleVault() as sv:
+            p = self.panel(sv)
+            p.on_key("J")  # move the first PRIORITY task down
+            p.on_key("y")  # yes to the push question
+            self.assertEqual(p.repo.messages, [None])  # Repo falls back to commit_message
 
     def test_a_pull_question_does_not_replace_the_close_question(self):
         with SampleVault() as sv:
@@ -325,7 +350,7 @@ class CloseGitTests(unittest.TestCase):
                 time.sleep(0.05)
                 p._collect_jobs()
             self.assertEqual(p.flash[0], "pushed")
-            self.assertEqual(git(remote, "log", "-1", "--format=%s", "main").strip(), sv.cfg.commit_message)
+            self.assertEqual(git(remote, "log", "-1", "--format=%s", "main").strip(), "Close task: Book flights")
             self.assertEqual(sorted(git(remote, "show", "--name-only", "--format=", "main").split()),
                              ["task_priority.md", "travel.md"])
             self.assertIn("- [x] Book flights 📅 2030-01-12 ✅ 2030-01-15",

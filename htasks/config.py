@@ -31,6 +31,7 @@ vault = ""                      # absolute path to your Markdown / Obsidian vaul
 # git_sync = true                   # offer commit + push after you reorder, and pull when the remote moved
 # fetch_minutes = 5                 # how often to look at the remote (git fetch; never changes files)
 # commit_message = "Reorder task priority"
+# close_message = "Close task: {task}"   # commit message when you close a task; {task} = its text
 # updated_field = "updated"         # frontmatter date bumped when the order file is saved ("" = off)
 """
 
@@ -53,6 +54,7 @@ class Config:
     git_sync: bool = True
     fetch_minutes: float = 5
     commit_message: str = "Reorder task priority"
+    close_message: str = "Close task: {task}"
     updated_field: str = "updated"
     obsidian_vault: str = ""  # vault name for obsidian:// links; default: the vault folder's name
     path: str = ""            # where this config was read from
