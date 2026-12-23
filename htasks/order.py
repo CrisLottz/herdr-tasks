@@ -41,6 +41,30 @@ class Entry:
         return cls(task.note, task.text)
 
 
+def merge_hidden(full, old, new):
+    """The whole list to save when the panel shows only part of it (`only_prefixes`).
+
+    `full` is the list in the file, `old` the part that was shown and `new` that part after
+    an edit. Entries that were not shown keep their places. Reordered ones swap among the
+    places the shown ones had; an added one goes right before the shown entry that follows
+    it, or to the end of the list."""
+    old_keys, new_keys = {e.key for e in old}, {e.key for e in new}
+    kept = iter([e for e in new if e.key in old_keys])
+    out = []
+    for e in full:
+        if e.key not in old_keys:
+            if e.key not in new_keys:
+                out.append(e)
+        elif e.key in new_keys:
+            out.append(next(kept))
+    after = None  # the shown entry that follows the one being added
+    for e in reversed(new):
+        if e.key not in old_keys:
+            out.insert(len(out) if after is None else out.index(after), e)
+        after = e
+    return out
+
+
 class OrderFile:
     def __init__(self, path, updated_field="updated"):
         self.path = path

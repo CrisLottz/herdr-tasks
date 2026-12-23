@@ -55,6 +55,12 @@ def clean(text):
     return re.sub(r"\s+", " ", text.replace("**", "").replace("__", "")).strip()
 
 
+def has_prefix(text, prefixes):
+    """True when the task's display text starts with one of `prefixes` (case-insensitive),
+    or when there are none: an empty `only_prefixes` shows every task."""
+    return not prefixes or clean(text).casefold().startswith(tuple(p.casefold() for p in prefixes))
+
+
 def parse_due(text):
     m = DUE_RE.search(text)
     if not m:
@@ -218,7 +224,7 @@ def _write_atomic(path, text):
 
 
 class Vault:
-    """All open tasks of a vault, re-read incrementally."""
+    """The open tasks of a vault (only those with `only_prefixes`, if set), re-read incrementally."""
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -282,5 +288,6 @@ class Vault:
             del self._cache[rel]
             changed = True
         if changed or not self.tasks:
-            self.tasks = [t for rel in sorted(self._cache) for t in self._cache[rel][1]]
+            self.tasks = [t for rel in sorted(self._cache) for t in self._cache[rel][1]
+                          if has_prefix(t.text, self.cfg.only_prefixes)]
         return changed

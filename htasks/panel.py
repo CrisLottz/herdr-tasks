@@ -25,11 +25,11 @@ from urllib.parse import quote
 from . import board as B
 from .gitsync import GitError, Repo
 from .i18n import strings
-from .order import Entry, OrderFile
+from .order import Entry, OrderFile, merge_hidden
 from .term import Mouse
 from .ui import (BOLD, CYAN, DIM, GREEN, GREY, MAGENTA, RED, RESET, REVERSE, SPINNER, YELLOW, fit, lr,
                  pad, width, wrap)
-from .vault import Vault, close_task, set_due
+from .vault import Vault, close_task, has_prefix, set_due
 
 SCAN_EVERY = 2.0        # seconds between vault rescans (only changed files are re-read)
 DOUBLE_CLICK = 0.45     # seconds
@@ -121,7 +121,9 @@ class Panel:
         changed = self.vault.scan()
         if self.order and (force or self.order.changed_on_disk()):
             changed |= self.order.load() or force
-            self.entries = _dedupe(self.order.entries)
+            # With only_prefixes, pins without the prefix belong to other machines: not shown (they
+            # would look gone here) and put back in their places by _save.
+            self.entries = [e for e in _dedupe(self.order.entries) if has_prefix(e.text, self.cfg.only_prefixes)]
             if self.repo:
                 self._refresh_dirty()
         if changed or force or self._loaded_today != self.today:
@@ -252,8 +254,10 @@ class Panel:
         any section."""
         changed = wrote
         if entries is not None:
-            self.entries = _dedupe(entries)
-            changed = self.order.save(self.entries) or changed
+            entries = _dedupe(entries)
+            full = merge_hidden(_dedupe(self.order.entries), self.entries, entries)
+            self.entries = entries
+            changed = self.order.save(full) or changed
         if wrote:
             self.vault.scan()
         if changed and self.repo:

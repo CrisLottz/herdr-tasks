@@ -137,6 +137,7 @@ order_file = "task_priority.md"     # the priority note, relative to the vault
 now_note = "todo.md"                # optional: a note whose "Now" heading becomes its own list
 now_heading = "Now"
 skip_paths = ["templates"]          # folders whose tasks are ignored
+only_prefixes = []                  # e.g. ["[WORK]"]: show only tasks that start with one of these
 sections = ["priority", "overdue", "today", "tomorrow", "next", "month", "now"]   # order on screen; leave one out to hide it
 priority_is_today = false           # true: pinning also sets today's due date
 window_days = 7                     # how far ahead NEXT looks
@@ -149,6 +150,14 @@ commit_message = "Reorder task priority"
 close_message = "Close task: {task}"   # commit message for a close; {task} = its text, cut to 60 characters
 updated_field = "updated"           # frontmatter date bumped when the panel edits a note ("" = off)
 ```
+
+### Only some tasks on one machine
+
+With `only_prefixes = ["[WORK]", "[CLIENT]"]` the panel shows only the tasks whose text starts with one of those prefixes (upper or lower case), such as `- [ ] [WORK] Send the report`. Sections, search and `list` all follow it. Use it on a work computer that shares your vault, for example.
+
+The priority list is still shared. Pinned tasks without the prefix are not shown there, and they keep their places in the file whatever you do in that panel, `X` included.
+
+It chooses what is on screen; it is not a privacy barrier. The whole vault is still on that machine.
 
 ## How the order is stored and synced
 
@@ -217,6 +226,7 @@ Un tablero de tareas fijo para [Herdr](https://herdr.dev). Muestra las tareas ab
 - **Mover entre días:** arrastra una tarea a HOY o MAÑANA, o usa `<` / `>`, y el panel cambia la fecha `📅` en la línea de esa tarea, en su propia nota, y nada más. Antes de escribir vuelve a buscar la tarea; si la línea cambió, no toca nada y te avisa.
 - **Receta "hoy primero":** con `sections = ["priority", "today", "tomorrow", "next", "month", "overdue"]`, `priority_is_today = true` y `now_note = ""`, PRIORIDAD significa "hoy, antes que nada". Fijar una tarea le pone la fecha de hoy; si no la terminas, la arrastras a MAÑANA (o `>`) y sale de PRIORIDAD; si algo de MAÑANA se vuelve urgente, lo arrastras a PRIORIDAD. Una tarea fijada que no terminaste queda con la fecha de ayer, en rojo, hasta que la muevas.
 - **Encabezado:** cada título muestra su contador en otro color (rojo en vencidas). Arriba, `⚠ N` cuenta todas las vencidas, viejas incluidas; `●` es un cambio sin subir; `↑N` / `↓N` commits locales / remotos.
+- **Solo algunas tareas en una computadora:** con `only_prefixes = ["[TRABAJO]"]` el panel muestra solo las tareas cuyo texto empieza con ese prefijo, también en la búsqueda y en `list`. Las fijadas sin el prefijo no se ven ahí, pero conservan su lugar en la lista compartida, aunque uses `X`. Solo decide qué sale en pantalla: el vault completo sigue en esa computadora.
 - **Teclas:**
   - `p` fija o quita una tarea; `Shift+↑↓` (o `K`/`J`) la sube o baja en PRIORIDAD.
   - `>` / `<` mueven la fecha un día después / antes (nunca antes de hoy).

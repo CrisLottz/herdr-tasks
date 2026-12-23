@@ -17,14 +17,15 @@ from .board import SECTION_IDS, build
 
 def print_board(cfg):
     from .order import OrderFile
-    from .vault import Vault
+    from .vault import Vault, has_prefix
     v = Vault(cfg)
     v.scan()
     if v.error:
         sys.exit(f"herdr-tasks: {v.error}: {cfg.vault or '(empty)'} (config: {cfg.path})")
     order = OrderFile(cfg.order_path, cfg.updated_field)
     order.load()
-    board = build(v.tasks, order.entries, date.today(), cfg.window_days, cfg.stale_days)
+    entries = [e for e in order.entries if has_prefix(e.text, cfg.only_prefixes)]
+    board = build(v.tasks, entries, date.today(), cfg.window_days, cfg.stale_days)
     sys.stdout.reconfigure(encoding="utf-8")
     for name, items in zip(SECTION_IDS, board.sections):
         print(f"== {name} ({len(items)})")
