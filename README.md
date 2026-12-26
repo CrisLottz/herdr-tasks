@@ -261,9 +261,9 @@ Tests: `python -m unittest discover -s tests -t .`. They use a made-up vault in 
       A ready-made second brain for Obsidian that your AI can read and keep in order.
     </td>
     <td width="33%" valign="top">
-      <a href="https://github.com/CrisLottz/vaultscapes"><img src="https://raw.githubusercontent.com/CrisLottz/vaultscapes/main/docs/brand/vaultscapes_social_preview.jpg" alt="Vaultscapes"></a><br>
-      <a href="https://github.com/CrisLottz/vaultscapes"><b>Vaultscapes</b></a><br>
-      Your Obsidian vault as a galaxy, a brain or a synoptic chart.
+      <a href="https://github.com/CrisLottz/Nudge"><img src="https://raw.githubusercontent.com/CrisLottz/Nudge/main/docs/brand/nudge_social_preview.jpg" alt="Nudge"></a><br>
+      <a href="https://github.com/CrisLottz/Nudge"><b>Nudge</b></a><br>
+      A desktop app, in design, for your real focus: you say when you get distracted.
     </td>
   </tr>
 </table>
