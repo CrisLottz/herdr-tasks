@@ -1,6 +1,43 @@
-# herdr-tasks
+<p align="center">
+  <img src="docs/brand/herdr-tasks_logo_512.png" alt="The herdr-tasks logo: the striped brackets of an open task with an eye inside" width="140">
+</p>
 
-[English](#herdr-tasks) · [Español](#español)
+<h1 align="center">herdr-tasks</h1>
+
+<p align="center">
+  <b>A pinned task board for <a href="https://herdr.dev">Herdr</a>.</b><br>
+  Your open Markdown tasks, always on screen: reorder them by keyboard or mouse,<br>
+  drag them between days and close them with a click. Git syncs them.
+</p>
+
+<p align="center">
+  <a href="CHANGELOG.md"><img alt="Version" src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FCrisLottz%2Fherdr-tasks%2Fmain%2Fherdr-plugin.toml&query=%24.version&prefix=v&label=version&style=flat-square&color=8C1D33"></a>
+  <a href="https://github.com/CrisLottz/herdr-tasks/actions/workflows/tests.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/CrisLottz/herdr-tasks/tests.yml?branch=main&label=checks&style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/CrisLottz/herdr-tasks?label=license&style=flat-square&color=8C1D33"></a>
+  <a href="https://herdr.dev"><img alt="Herdr: 0.9.5+" src="https://img.shields.io/badge/Herdr-0.9.5%2B-8C1D33?style=flat-square"></a>
+  <img alt="works on: Windows | Linux" src="https://img.shields.io/badge/works%20on-Windows%20%7C%20Linux-8C1D33?style=flat-square">
+</p>
+
+<p align="center">
+  <a href="https://www.python.org"><img alt="Python" src="https://img.shields.io/badge/Python-2A2E35?style=for-the-badge&logo=python&logoColor=ECE7DC"></a>
+  <a href="https://github.com/giampaolo/psutil"><img alt="psutil" src="https://img.shields.io/badge/psutil-2A2E35?style=for-the-badge"></a>
+  <img alt="Hand-written ANSI" src="https://img.shields.io/badge/Hand--written%20ANSI-2A2E35?style=for-the-badge">
+  <img alt="Markdown" src="https://img.shields.io/badge/Markdown-2A2E35?style=for-the-badge&logo=markdown&logoColor=ECE7DC">
+  <a href="https://obsidian.md"><img alt="Obsidian" src="https://img.shields.io/badge/Obsidian-2A2E35?style=for-the-badge&logo=obsidian&logoColor=ECE7DC"></a>
+  <a href="https://git-scm.com"><img alt="Git" src="https://img.shields.io/badge/Git-2A2E35?style=for-the-badge&logo=git&logoColor=ECE7DC"></a>
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#keys-and-mouse">Keys and mouse</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#command-line">Command line</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="#español">Español</a>
+</p>
 
 A pinned task board for [Herdr](https://herdr.dev). It shows the open `- [ ]` tasks of a Markdown / Obsidian vault in a pane that stays on screen, with a **priority list you reorder by keyboard or mouse**, tasks you **move between days by dragging them**, and tasks you **close with one click** on their `[ ]`. Everything is saved in the vault itself, so git syncs it to every machine. After each change the panel asks before it commits and pushes.
 

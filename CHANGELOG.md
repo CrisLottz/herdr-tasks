@@ -5,6 +5,7 @@ Versions are `MAJOR.MINOR.PATCH`, newest first. The commits hold the detail.
 ## Unreleased
 
 - `only_prefixes`: show only the tasks that start with given prefixes, for a machine that should show just part of the vault. Pinned tasks without the prefix are left out of the panel and keep their places in the shared list (#5).
+- The README opens with the project's logo, badges and links, and the repo has its own logo and social preview card.
 
 ## 0.1.0
 
